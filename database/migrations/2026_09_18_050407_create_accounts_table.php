@@ -32,18 +32,10 @@ return new class extends Migration
             $table->boolean('pre_qualified_for_restructuring')->default(false);
             $table->boolean('is_force_prioritized')->default(false);
             $table->boolean('is_contacted')->default(false)->index();
-            $table->foreignId('assigned_cc_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_ch_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_am_ar_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_rm_dh_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
+            $table->string('assigned_cc_id', 8);
+            $table->string('assigned_ch_id', 8);
+            $table->string('assigned_am_ar_id', 8);
+            $table->string('assigned_rm_dh_id', 8);
             $table->date('due_date');
             $table->date('send_date')->nullable();
             $table->softDeletes();

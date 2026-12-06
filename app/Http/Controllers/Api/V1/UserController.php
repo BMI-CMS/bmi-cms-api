@@ -18,7 +18,7 @@ class UserController extends Controller
     {
         $user = $request->user();
 
-        $result = $this->userService->attestation($request->validated(), Auth::user()->cmsUser->id);
+        $result = $this->userService->attestation($request->validated(), Auth::user()->username);
 
         if (!$result['is_attested']) {
             $user->currentAccessToken()->delete();

@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
 
 class DashboardRepository
 {
-    public function getAccountPerformance(int $userId)
+    public function getAccountPerformance(string $userId)
     {
         $startDate = Carbon::now()->startOfMonth();
         $endDate = Carbon::now()->endOfDay();
@@ -77,7 +77,7 @@ class DashboardRepository
             ->where('accounts.created_at', '<', $endDate)
             ->first();
     }
-    public function getDailyAccounts(int $userId)
+    public function getDailyAccounts(string $userId)
     {
         $startOfDay = Carbon::now()->startOfDay()->format('Y-m-d H:i:s');
         $endOfDay = Carbon::now()->endOfDay()->format('Y-m-d H:i:s');
@@ -87,7 +87,7 @@ class DashboardRepository
             "visited" => $this->visitedAccount($userId, $startOfDay, $endOfDay),
         ];
     }
-    public function getMonthlyAccounts(int $userId)
+    public function getMonthlyAccounts(string $userId)
     {
         $startOfTheMonth = Carbon::now()->startOfDay()->format('Y-m-d H:i:s');
         $endOfTheMonth = Carbon::now()->endOfMonth()->format('Y-m-d H:i:s');

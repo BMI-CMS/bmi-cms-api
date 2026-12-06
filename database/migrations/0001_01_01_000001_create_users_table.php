@@ -13,12 +13,14 @@ return new class extends Migration
     {
         Schema::create('users', function (Blueprint $table) {
             $table->id();
-            $table->string('username', 50);
-            $table->string('password');
-            $table->foreignId('cms_user_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
+            $table->string('username', 8);
             $table->string('phone_imei', 30);
+            $table->unsignedTinyInteger('failed_login_attempts')
+                ->default(0);
+            $table->timestamp('locked_until')
+                ->nullable();
+            $table->boolean('is_permanently_locked')
+                ->default(false);
             $table->rememberToken();
             $table->softDeletes();
             $table->timestamps();

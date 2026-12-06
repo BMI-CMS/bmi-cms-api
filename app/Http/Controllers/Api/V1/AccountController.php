@@ -36,7 +36,8 @@ class AccountController extends Controller
     {
 
         $validated = $request->validated();
-        $result = $this->accountService->contactRecording($validated, Auth::user()->cmsUser->id);
+
+        $result = $this->accountService->contactRecording($validated, Auth::user()->username);
 
         if (!$result['success']) {
             return response()->json([

@@ -22,11 +22,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'username',
-        'password',
-        'name',
-        'user_level',
-        'phone_imei',
-        'cms_user_id',
+        'phone_imei'
     ];
 
     /**
@@ -35,7 +31,6 @@ class User extends Authenticatable
      * @var list<string>
      */
     protected $hidden = [
-        'password',
         'remember_token',
     ];
 
@@ -48,15 +43,14 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'password' => 'hashed',
             'locked_until' => 'datetime',
             'is_permanently_locked' => 'boolean',
             'failed_login_attempts' => 'integer',
         ];
     }
 
-    public function CmsUser(): BelongsTo
-    {
-        return $this->belongsTo(CmsUser::class);
-    }
+    // public function CmsUser(): BelongsTo
+    // {
+    //     return $this->belongsTo(CmsUser::class);
+    // }
 }

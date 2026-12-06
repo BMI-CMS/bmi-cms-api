@@ -17,7 +17,7 @@ class DashboardController extends Controller
 
     public function accountSummary()
     {
-        $summary = $this->dashboardService->getSummary(Auth::user()->cmsUser->id);
+        $summary = $this->dashboardService->getSummary(Auth::user()->username);
 
         return response()->json([
             'message' => 'Dashboard summary retrieved successfully.',
@@ -25,23 +25,23 @@ class DashboardController extends Controller
         ]);
     }
 
-    public function accountDetails(AssignedAccountRequest $request)
-    {
-        $validated = $request->validated();
+    // public function accountDetails(AssignedAccountRequest $request)
+    // {
+    //     $validated = $request->validated();
 
-        $summary = $this->dashboardService->getAssignedAccounts(Auth::user()->cmsUser, $validated['period']);
+    //     $summary = $this->dashboardService->getAssignedAccounts(Auth::user()->username, $validated['period']);
 
-        return response()->json([
-            'message' => 'Dashboard summary retrieved successfully.',
-            'data' =>   $summary
-        ]);
-    }
+    //     return response()->json([
+    //         'message' => 'Dashboard summary retrieved successfully.',
+    //         'data' =>   $summary
+    //     ]);
+    // }
 
     public function assignedAccounts(AssignedAccountRequest $request)
     {
         $validated = $request->validated();
 
-        $summary = $this->dashboardService->getAssignedAccounts(Auth::user()->cmsUser, $validated['period']);
+        $summary = $this->dashboardService->getAssignedAccounts(Auth::user(), $validated['period']);
 
         return response()->json([
             'message' => 'Dashboard summary retrieved successfully.',
@@ -51,7 +51,7 @@ class DashboardController extends Controller
 
     public function assignedAccountsByPSGC()
     {
-        $summary = $this->dashboardService->assignedAccountsByPSGC(Auth::user()->cmsUser->id);
+        $summary = $this->dashboardService->assignedAccountsByPSGC(Auth::user()->username);
 
         return response()->json([
             'message' => 'Dashboard summary retrieved successfully.',
@@ -63,7 +63,7 @@ class DashboardController extends Controller
     {
         $validated = $request->validated();
 
-        $listOfCC = $this->dashboardService->getListOfSupportCCbyItCH(Auth::user()->cmsUser->id, $validated["ch_id"]);
+        $listOfCC = $this->dashboardService->getListOfSupportCCbyItCH(Auth::user()->username, $validated["ch_id"]);
 
         return response()->json([
             'message' => 'Support list retrieved successfully.',

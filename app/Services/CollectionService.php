@@ -24,7 +24,7 @@ class CollectionService
         private IntegrationOutboxService $integrationOutboxService
     ) {}
 
-    public function getCollections(int $userId): array
+    public function getCollections(string $userId): array
     {
         $collections = $this->collectionRepository->getUndepositedPayments($userId);
 
@@ -62,7 +62,7 @@ class CollectionService
         ];
     }
 
-    public function processCutoff(int $userId)
+    public function processCutoff(string $userId)
     {
         return DB::transaction(function () use ($userId) {
 

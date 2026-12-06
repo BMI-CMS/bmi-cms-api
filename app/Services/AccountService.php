@@ -47,7 +47,7 @@ class AccountService
             ],
         ];
     }
-    public function contactRecording(array $data, int $userId)
+    public function contactRecording(array $data, string $userId)
     {
         DB::beginTransaction();
 

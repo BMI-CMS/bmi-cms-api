@@ -15,128 +15,110 @@ class AuthService
         protected HmacClientService $hmacClientService
     ) {}
 
-    public function login(array $credentials): array
+    public function login(array $credentials)
     {
         $result =  $this->hmacClientService->send2($credentials);
-        // $user = User::where('username', $credentials['username'])->first();
-        return [$result];
-        // if ($user && $user->is_permanently_locked) {
-        //     return [
-        //         'success' => false,
-        //         'message' => 'Your account has been permanently locked. Please contact your administrator.',
-        //         'code' => 423,
-        //     ];
-        // }
 
-        // if ($user && $user->locked_until && now()->lt($user->locked_until)) {
-        //     $datetime = Carbon::parse($user->locked_until);
-        //     $currentDate = now();
-        //     $different  = $currentDate->diff($datetime)->i;
+        if (!$result->successful()) {
+            $errorCode = $result->json('code');
+            if ($errorCode === "INVALID_CREDENTIALS") {
+                $user = User::where('username', $credentials['username'])->first();
+                if ($user && $user->phone_imei === $credentials['phone_imei']) {
 
-        //     return [
-        //         'success' => false,
-        //         'message' => "Account temporarily locked. Please try again after $different minutes",
-        //         'code' => 423,
-        //     ];
-        // }
+                    $user->failed_login_attempts++;
 
-        // if ($user && $user->locked_until && now()->gte($user->locked_until)) {
-        //     $user->locked_until = null;
-        //     $user->save();
-        // }
+                    if ($user->failed_login_attempts >= Login::ATTEMPTS_BEFORE_LOCK) {
+                        $user->is_permanently_locked = true;
+                        $user->locked_until = null;
+                        $user->save();
 
-        // $authAttempt = [
-        //     'username' => $credentials['username'],
-        //     'password' => $credentials['password'],
-        // ];
+                        return [
+                            'success' => false,
+                            'message' => 'Your account has been permanently locked. Please contact your administrator.',
+                            'code' => 423,
+                        ];
+                    }
 
-        // if (!Auth::attempt($authAttempt)) {
-        //     if ($user) {
-        //         $user->failed_login_attempts++;
+                    if ($user->failed_login_attempts == Login::ATTEMPTS_BEFORE_FREEZE) {
+                        $user->locked_until = now()->addMinutes(Login::FREEZE_MINUTES);
+                        $user->save();
 
-        //         if ($user->failed_login_attempts >= Login::ATTEMPTS_BEFORE_LOCK) {
-        //             $user->is_permanently_locked = true;
-        //             $user->locked_until = null;
-        //             $user->save();
+                        return [
+                            'success' => false,
+                            'message' => 'Account temporarily locked. Please try again after 15 minutes',
+                            'code' => 423,
+                        ];
+                    }
 
-        //             return [
-        //                 'success' => false,
-        //                 'message' => 'Your account has been permanently locked. Please contact your administrator.',
-        //                 'code' => 423,
-        //             ];
-        //         }
+                    $user->save();
+                }
+            }
 
-        //         if ($user->failed_login_attempts == Login::ATTEMPTS_BEFORE_FREEZE) {
-        //             $user->locked_until = now()->addMinutes(Login::FREEZE_MINUTES);
-        //             $user->save();
-        //             return [
-        //                 'success' => false,
-        //                 'message' => 'Account temporarily locked. Please try again after 15 minutes',
-        //                 'code' => 423,
-        //             ];
-        //         }
+            return [
+                'success' => false,
+                'message' => $result->json('message') ?? 'Authentication failed.',
+                'code' => $result->status(),
+            ];
+        }
 
-        //         $user->save();
-        //     }
+        $data = $result->json('data');
 
-        //     return [
-        //         'success' => false,
-        //         'message' => 'Invalid credentials.',
-        //         'code' => 401,
-        //     ];
-        // }
+        $user = User::firstOrCreate(
+            [
+                'username' => $data['username'],
+            ],
+            [
+                'username' => $data['username'],
+                'phone_imei' => $credentials['phone_imei']
+            ]
+        );
 
-        // /** @var User $user */
-        // $user = Auth::user();
+        if ($user && $user->locked_until && now()->lt($user->locked_until)) {
+            $datetime = Carbon::parse($user->locked_until);
+            $currentDate = now();
+            $different  = $currentDate->diff($datetime)->i;
 
-        // if (empty($user->phone_imei) || $user->phone_imei !== $credentials['phone_imei']) {
-        //     $user->is_permanently_locked = true;
-        //     $user->locked_until = null;
-        //     $user->save();
+            return [
+                'success' => false,
+                'message' => "Account temporarily locked. Please try again after $different minutes",
+                'code' => 423,
+            ];
+        }
 
-        //     Auth::logout();
+        if ($user && $user->locked_until && now()->gte($user->locked_until)) {
+            $user->locked_until = null;
+            $user->save();
+        }
 
-        //     return [
-        //         'success' => false,
-        //         'message' => 'Device not recognized. Please contact your supervisor.',
-        //         'code' => 403,
-        //     ];
-        // }
+        if (empty($user->phone_imei) || $user->phone_imei !== $credentials['phone_imei']) {
+            $user->is_permanently_locked = true;
+            $user->locked_until = null;
+            $user->save();
 
+            // Auth::logout();
 
-        // $user->failed_login_attempts = 0;
-        // $user->locked_until = null;
-        // $user->save();
+            return [
+                'success' => false,
+                'message' => 'Device not recognized. Please contact your supervisor.',
+                'code' => 403,
+            ];
+        }
 
-        // $user->tokens()->delete();
+        $user->failed_login_attempts = 0;
+        $user->locked_until = null;
+        $user->save();
 
-        // $token = $user->createToken('auth-token')->plainTextToken;
+        $user->tokens()->delete();
 
-        // $user->load([
-        //     'CmsUser:id,name,role_id,company_id,level,psgc_code',
-        //     'CmsUser.company:id,name',
-        //     'CmsUser.role:id,name',
-        // ]);
+        $token = $user->createToken('auth-token')->plainTextToken;
 
-        // $cms_user = $user->CmsUser;
-
-        // return [
-        //     'success' => true,
-        //     'data' => [
-        //         'token' => $token,
-        //         'user' => [
-        //             'id' => $user->id,
-        //             'name' => $cms_user->name,
-        //             'username' => $user->username,
-        //             'role_id' => $cms_user->role_id,
-        //             'role' => $cms_user->role->name,
-        //             'company_id' => $cms_user->company_id,
-        //             'company_name' => $cms_user->company->name,
-        //             'level' => $cms_user->level,
-        //             'psgc_code' => $cms_user->psgc_code,
-        //         ],
-        //     ],
-        // ];
+        return [
+            'success' => true,
+            'data' => [
+                'token' => $token,
+                'user' => $data,
+            ],
+        ];
     }
 
     public function logout(User $user): void

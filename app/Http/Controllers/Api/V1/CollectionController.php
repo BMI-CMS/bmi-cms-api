@@ -17,7 +17,7 @@ class CollectionController extends Controller
 
     public function index(): JsonResponse
     {
-        $collectionList = $this->collectionService->getCollections(Auth::user()->cmsUser->id);
+        $collectionList = $this->collectionService->getCollections(Auth::user()->username);
 
         return response()->json([
             'message' => 'Collection accounts retrieved successfully.',
@@ -27,7 +27,7 @@ class CollectionController extends Controller
 
     public function processCutoff()
     {
-        $result = $this->collectionService->processCutoff(Auth::user()->cmsUser->id);
+        $result = $this->collectionService->processCutoff(Auth::user()->username);
 
         if (!$result['success']) {
             return response()->json([

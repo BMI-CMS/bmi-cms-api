@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->decimal('total_amount', 15, 2);
             $table->integer('total_accounts');
+            $table->string('geotagging', 255)->nullable();
             $table->softDeletes();
             $table->timestamps();
         });

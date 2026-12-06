@@ -5,9 +5,8 @@ namespace App\Services;
 use App\Constants\Period;
 use App\Helpers\AllocateAccountsHelper;
 use App\Repositories\DashboardRepository;
-use Carbon\Carbon;
 use App\Models\Account;
-use App\Models\CmsUser;
+use App\Models\User;
 
 class DashboardService
 {
@@ -16,7 +15,7 @@ class DashboardService
         protected SettingService $settingService
     ) {}
 
-    public function getSummary(int $userId)
+    public function getSummary(string $userId)
     {
         $getAccountPerformance = $this->dashboardRepository->getAccountPerformance($userId);
 
@@ -39,12 +38,12 @@ class DashboardService
         ];
     }
 
-    public function getAssignedAccounts(CmsUser $user, string $period)
+    public function getAssignedAccounts(User $user, string $period)
     {
         if ($period === Period::DAILY) {
-            $getAccounts = $this->dashboardRepository->getDailyAccounts($user["id"]);
+            $getAccounts = $this->dashboardRepository->getDailyAccounts($user["username"]);
         } else {
-            $getAccounts = $this->dashboardRepository->getMonthlyAccounts($user["id"]);
+            $getAccounts = $this->dashboardRepository->getMonthlyAccounts($user["username"]);
         }
 
         $accountsByPSGC = [];
@@ -124,7 +123,7 @@ class DashboardService
         return $accountAllocation;
     }
 
-    public function assignedAccountsByPSGC(int $userId)
+    public function assignedAccountsByPSGC(string $userId)
     {
         $getAccounts = $this->dashboardRepository->getMonthlyAccounts($userId);
 
@@ -176,21 +175,21 @@ class DashboardService
         return $accountsByPSGC;
     }
 
-    public function accountDetails(int $accountId)
-    {
-        return $accountId;
-    }
+    // public function accountDetails(int $accountId)
+    // {
+    //     return $accountId;
+    // }
 
-    public function getListOfSupportCCbyItCH(int $userId, int $chId)
+    public function getListOfSupportCCbyItCH(string $userId, string $chId)
     {
         $supportList = Account::query()
-            ->select(['cms_users.id', 'cms_users.name'])
-            ->join('cms_users', 'accounts.assigned_cc_id', '=', 'cms_users.id')
+            ->select(['users.id', 'users.name'])
+            ->join('users', 'accounts.assigned_cc_id', '=', 'users.id')
             ->where('accounts.assigned_ch_id', $chId)
             ->where('accounts.assigned_cc_id', '!=', $userId);
 
-        $chList = CmsUser::query()
-            ->select(['cms_users.id', 'cms_users.name'])
+        $chList = User::query()
+            ->select(['users.username', 'users.name'])
             ->where('cms_users.id', $chId);
 
         return $supportList

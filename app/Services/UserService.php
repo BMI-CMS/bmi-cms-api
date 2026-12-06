@@ -12,7 +12,7 @@ class UserService
      * @param array<string, mixed> $validated
      * @return array{is_attested: bool, message: string}
      */
-    public function attestation(array $validated, int $userId): array
+    public function attestation(array $validated, string $userId): array
     {
         UserAttestation::create([
             'user_id' => $userId,

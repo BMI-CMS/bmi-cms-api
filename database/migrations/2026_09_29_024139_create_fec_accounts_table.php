@@ -27,18 +27,10 @@ return new class extends Migration
             $table->string('psgc_code', 10);
             $table->boolean('is_adverse_finding')->nullable();
             $table->string('form_status', 20)->nullable();
-            $table->foreignId('assigned_cc_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_ch_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_am_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
-            $table->foreignId('assigned_dh_id')
-                ->constrained('cms_users')
-                ->cascadeOnDelete();
+            $table->string('assigned_cc_id', 8);
+            $table->string('assigned_ch_id', 8);
+            $table->string('assigned_am_ar_id', 8);
+            $table->string('assigned_rm_dh_id', 8);
             $table->date('assigned_date')->nullable();
             $table->date('follow_up_date')->nullable();
             $table->softDeletes();
