@@ -10,6 +10,7 @@ Route::prefix('v1')->group(function () {
         require __DIR__ . '/api/v1/dashboard.php';
         require __DIR__ . '/api/v1/customer.php';
         require __DIR__ . '/api/v1/first-encounter.php';
+        require __DIR__ . '/api/v1/image.php';
         require __DIR__ . '/api/v1/user.php';
     });
 

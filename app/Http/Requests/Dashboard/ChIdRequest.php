@@ -25,7 +25,7 @@ class ChIdRequest extends FormRequest
         return [
             'ch_id' => [
                 'required',
-                'integer',
+                'string',
                 'min:1',
             ]
         ];

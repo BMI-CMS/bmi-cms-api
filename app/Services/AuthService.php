@@ -63,15 +63,23 @@ class AuthService
 
         $data = $result->json('data');
 
-        $user = User::firstOrCreate(
-            [
+        $user = User::where('username', $data['username'])->first();
+
+        if ($user && $data['updated_at'] > $user->updated_at) {
+            $user->update([
                 'username' => $data['username'],
-            ],
-            [
+                'phone_imei' => $credentials['phone_imei'],
+                'full_name' => $data['full_name'],
+                'permissions' => $data['permissions'],
+            ]);
+        } else if (!$user) {
+            $user = User::create([
                 'username' => $data['username'],
-                'phone_imei' => $credentials['phone_imei']
-            ]
-        );
+                'phone_imei' => $credentials['phone_imei'],
+                'full_name' => $data['full_name'],
+                'permissions' => $data['permissions'],
+            ]);
+        }
 
         if ($user && $user->locked_until && now()->lt($user->locked_until)) {
             $datetime = Carbon::parse($user->locked_until);

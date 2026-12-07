@@ -182,18 +182,13 @@ class DashboardService
 
     public function getListOfSupportCCbyItCH(string $userId, string $chId)
     {
-        $supportList = Account::query()
-            ->select(['users.id', 'users.name'])
-            ->join('users', 'accounts.assigned_cc_id', '=', 'users.id')
-            ->where('accounts.assigned_ch_id', $chId)
-            ->where('accounts.assigned_cc_id', '!=', $userId);
-
-        $chList = User::query()
-            ->select(['users.username', 'users.name'])
-            ->where('cms_users.id', $chId);
-
-        return $supportList
-            ->union($chList)
+        return Account::select([
+            'assigned_collector_id',
+            'collector_name',
+        ])
+            ->where('assigned_supervisor_id', $chId)
+            ->where('assigned_collector_id', '!=', $userId)
+            ->distinct()
             ->get();
     }
 

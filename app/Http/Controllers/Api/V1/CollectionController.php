@@ -55,7 +55,7 @@ class CollectionController extends Controller
     {
         $validated = $request->validated();
 
-        $result = $this->collectionService->deposit($validated);
+        $result = $this->collectionService->deposit(Auth::user()->username, Auth::user()->full_name, $validated);
 
         if (!$result['success']) {
             return response()->json([

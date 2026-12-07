@@ -15,6 +15,8 @@ return new class extends Migration
             $table->id();
             $table->string('username', 8);
             $table->string('phone_imei', 30);
+            $table->string('full_name');
+            $table->json('permissions')->nullable();
             $table->unsignedTinyInteger('failed_login_attempts')
                 ->default(0);
             $table->timestamp('locked_until')

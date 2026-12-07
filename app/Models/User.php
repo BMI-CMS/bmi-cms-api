@@ -22,7 +22,9 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'username',
-        'phone_imei'
+        'phone_imei',
+        'full_name',
+        'permissions',
     ];
 
     /**
@@ -42,15 +44,11 @@ class User extends Authenticatable
     protected function casts(): array
     {
         return [
+            'permissions' => 'array',
             'email_verified_at' => 'datetime',
             'locked_until' => 'datetime',
             'is_permanently_locked' => 'boolean',
             'failed_login_attempts' => 'integer',
         ];
     }
-
-    // public function CmsUser(): BelongsTo
-    // {
-    //     return $this->belongsTo(CmsUser::class);
-    // }
 }

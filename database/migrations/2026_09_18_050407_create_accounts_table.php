@@ -13,9 +13,7 @@ return new class extends Migration
     {
         Schema::create('accounts', function (Blueprint $table) {
             $table->id();
-            $table->string('account_number', 15)->index(); //
-            //$table->unsignedBigInteger('customer_id')->index();
-            // $table->unsignedBigInteger('cust_code')->index();
+            $table->string('account_number', 15)->index();
             $table->string('customer_name');
             $table->decimal('monthly_amortization', 15, 2);
             $table->decimal('past_due_balance', 15, 2);
@@ -32,10 +30,14 @@ return new class extends Migration
             $table->boolean('pre_qualified_for_restructuring')->default(false);
             $table->boolean('is_force_prioritized')->default(false);
             $table->boolean('is_contacted')->default(false)->index();
-            $table->string('assigned_cc_id', 8);
-            $table->string('assigned_ch_id', 8);
-            $table->string('assigned_am_ar_id', 8);
-            $table->string('assigned_rm_dh_id', 8);
+            $table->string('assigned_collector_id', 8);
+            $table->string('collector_name');
+            $table->string('assigned_supervisor_id', 8);
+            $table->string('supervisor_name');
+            $table->string('assigned_manager_id', 8);
+            $table->string('manager_name');
+            $table->string('assigned_executive_id', 8);
+            $table->string('executive_name');
             $table->date('due_date');
             $table->date('send_date')->nullable();
             $table->softDeletes();

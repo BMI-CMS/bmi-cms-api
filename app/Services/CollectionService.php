@@ -170,9 +170,9 @@ class CollectionService
         return array_values($formattedCutoffHistory);
     }
 
-    public function deposit(array $data): array
+    public function deposit(string $makerName, string $makerId, array $data): array
     {
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($makerName, $makerId, $data) {
 
             $collection = Collection::query()
                 ->where('id', $data['collection_id'])
@@ -258,7 +258,7 @@ class CollectionService
                     'deposit_charge',
                     'deposit_amount',
                     'deposit_slip',
-                    'submission_version',
+                    'submission_version'
                 ]),
 
                 'receipts' => $receipts->map(function ($receipt) {
@@ -274,6 +274,11 @@ class CollectionService
                         'reference_number',
                     ]);
                 })->values()->all(),
+
+                'maker' => [
+                    'employee_id' => $makerId,
+                    'employee_name' => $makerName,
+                ]
             ];
 
             $outbox = $this->integrationOutboxService->enqueue(
@@ -290,6 +295,7 @@ class CollectionService
                     'deposit_id' => $deposit->id,
                     'integration_id' => $outbox->id,
                     'integration_status' => $outbox->status->value,
+                    'test' => $payload
                 ],
             ];
         });

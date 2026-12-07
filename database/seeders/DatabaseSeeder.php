@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
             // AccountsOtherInstitutionSeeder::class,
             CustomerDetailsSeeder::class,
             CollectingAddressSeeder::class,
+            AccountV3Seeder::class,
             // AccountSeeder::class,
             // ContactRecordingSeeder::class,
             //ContactRecordingOtherInstitutionSeeder::class,
