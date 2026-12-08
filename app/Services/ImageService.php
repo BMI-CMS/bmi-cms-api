@@ -19,31 +19,6 @@ class ImageService
         private ImageStorageService $imageStorageService
     ) {}
 
-    public function upload(
-        UploadedFile $file,
-        string $uploadedBy
-    ): Image {
-        $this->ensureOutermostTransaction();
-
-        $data = $this->imageStorageService->store($file);
-
-        try {
-            return DB::transaction(function () use (
-                $data,
-                $uploadedBy
-            ) {
-                return $this->imageRepository->create([
-                    ...$data,
-                    'uploaded_by' => $uploadedBy,
-                ]);
-            });
-        } catch (Throwable $e) {
-            $this->cleanup($data['disk'], $data['path']);
-
-            throw $e;
-        }
-    }
-
     public function findOrFail(int $id, User $user): Image
     {
         $image = $this->imageRepository->findOrFail($id);
@@ -122,7 +97,7 @@ class ImageService
         $this->cleanup($disk, $path);
     }
 
-    private function cleanup(
+    public function cleanup(
         string $disk,
         string $path
     ): void {

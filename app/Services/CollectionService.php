@@ -14,6 +14,7 @@ use App\Helpers\ReferenceNumberHelper;
 use App\Services\Integration\IntegrationOutboxService;
 use App\Enums\Integration\IntegrationSystem;
 use App\Enums\Integration\IntegrationEvent;
+use App\Repositories\ImageRepository;
 
 
 class CollectionService
@@ -21,7 +22,9 @@ class CollectionService
 
     public function __construct(
         protected CollectionRepository $collectionRepository,
-        private IntegrationOutboxService $integrationOutboxService
+        private IntegrationOutboxService $integrationOutboxService,
+        private ImageRepository $imageRepository,
+        protected ImageStorageService $imageStorageService
     ) {}
 
     public function getCollections(string $userId): array
@@ -170,9 +173,14 @@ class CollectionService
         return array_values($formattedCutoffHistory);
     }
 
-    public function deposit(string $makerName, string $makerId, array $data): array
+    public function deposit(string $userId, string $userName, array $data): array
     {
-        return DB::transaction(function () use ($makerName, $makerId, $data) {
+        $image = null;
+
+        try {
+            $image = $this->imageStorageService->store($data['deposit_slip']);
+
+            DB::beginTransaction();
 
             $collection = Collection::query()
                 ->where('id', $data['collection_id'])
@@ -215,6 +223,12 @@ class CollectionService
 
             $depositAmount = bcsub($collection->total_amount, $data['deposit_charge'], 2);
 
+            error_log($userId);
+            $imageDetails = $this->imageRepository->create([
+                ...$image,
+                'uploaded_by' => $userId,
+            ]);
+
             $deposit = DepositEncoding::create([
                 'collection_id' => $collection->id,
                 'payment_channel' => $data['payment_channel'],
@@ -224,9 +238,9 @@ class CollectionService
                 'total_deposit_amount' => $collection->total_amount,
                 'deposit_charge' => $data['deposit_charge'],
                 'deposit_amount' => $depositAmount,
-                'deposit_slip' => $data['deposit_slip'] ?? null,
                 'status' => 'FOR_AUTHORIZATION',
                 'submission_version' => 1,
+                'deposit_slip_id' => $imageDetails->id,
             ]);
 
             $referenceNumber = ReferenceNumberHelper::format(
@@ -257,7 +271,7 @@ class CollectionService
                     'total_deposit_amount',
                     'deposit_charge',
                     'deposit_amount',
-                    'deposit_slip',
+                    'deposit_slip_id',
                     'submission_version'
                 ]),
 
@@ -276,8 +290,8 @@ class CollectionService
                 })->values()->all(),
 
                 'maker' => [
-                    'employee_id' => $makerId,
-                    'employee_name' => $makerName,
+                    'employee_id' => $userId,
+                    'employee_name' => $userName,
                 ]
             ];
 
@@ -289,15 +303,36 @@ class CollectionService
                 payload: $payload
             );
 
+            DB::commit();
+
             return [
                 'success' => true,
                 'data' => [
                     'deposit_id' => $deposit->id,
                     'integration_id' => $outbox->id,
                     'integration_status' => $outbox->status->value,
-                    'test' => $payload
                 ],
             ];
-        });
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if ($image !== null) {
+                try {
+                    $this->imageStorageService->delete($image['disk'], $image['path']);
+                } catch (\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
+
+            report($e);
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage(), //'Failed to save deposit encoding', // $e->getMessage(), //,
+                'code' => 500,
+            ];
+        }
     }
 }

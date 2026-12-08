@@ -3,14 +3,6 @@
 return [
     'outbound' => [
         'lucas' => [
-            'client_id' => env('LUCAS_CLIENT_ID', 'mobile-cms-api'),
-            'key' => env('LUCAS_CLIENT_KEY_ID'),
-            'secret' => env('LUCAS_CLIENT_SECRET_ID'),
-            'url' => env('LUCAS_CLIENT_BASE_URL'),
-        ],
-    ],
-    'outbound2' => [
-        'lucas' => [
             'client_id' => env('LUCAS_SERVER_ID', 'mobile-cms-api'),
             'key' => env('LUCAS_SERVER_KEY_ID'),
             'secret' => env('LUCAS_SERVER_SECRET_ID'),

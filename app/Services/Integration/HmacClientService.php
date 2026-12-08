@@ -19,10 +19,10 @@ class HmacClientService
 
     public function __construct()
     {
-        $this->clientId = config('hmac.outbound2.lucas.client_id');
-        $this->keyId = config('hmac.outbound2.lucas.key');
-        $this->secret = config('hmac.outbound2.lucas.secret');
-        $this->url = config('hmac.outbound2.lucas.url');
+        $this->clientId = config('hmac.outbound.lucas.client_id');
+        $this->keyId = config('hmac.outbound.lucas.key');
+        $this->secret = config('hmac.outbound.lucas.secret');
+        $this->url = config('hmac.outbound.lucas.url');
     }
 
 
@@ -37,6 +37,8 @@ class HmacClientService
         $system = strtolower($destinationSystem->value);
 
         $configuration = config("hmac.outbound.{$system}");
+
+        error_log(json_encode($configuration));
 
         if (
             !$configuration ||
@@ -61,6 +63,8 @@ class HmacClientService
 
         $path = parse_url($url, PHP_URL_PATH);
 
+        // http: //127.0.0.1:8000/api/v1/integrations/lucas/ch-authorization
+        // http: //127.0.0.1:8000/api/v1/integrations/auth/verify
         if (parse_url($url, PHP_URL_QUERY) !== null) {
             throw new PermanentIntegrationException(
                 'Query parameters are not supported by this outbox client.'
@@ -92,7 +96,7 @@ class HmacClientService
             $requestTime,
             $nonce,
             $bodyHash,
-            $idempotencyKey,
+            // $idempotencyKey,
         ]);
 
         $signature = hash_hmac(
@@ -126,20 +130,17 @@ class HmacClientService
             ->send($method, $url);
     }
 
-    public function send2(
+    public function login(
         array $data
     ): Response {
 
         $url = $this->url . '/api/v1/integrations/auth/verify';
 
         $requestTime = (string) now()->timestamp;
+
         $nonce = (string) Str::uuid();
 
-        $payload = array_merge($data, [
-            'employee_id' => Auth::user()?->employee_id,
-        ]);
-
-        $body = json_encode($payload, JSON_THROW_ON_ERROR);
+        $body = json_encode($data, JSON_THROW_ON_ERROR);
 
         $bodyHash = hash('sha256', $body);
 

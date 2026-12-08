@@ -17,9 +17,16 @@ use App\Models\NoticedAccount;
 use App\Helpers\GetDateHelper;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Repositories\ImageRepository;
+
 
 class AccountService
 {
+    public function __construct(
+        private ImageRepository $imageRepository,
+        protected ImageStorageService $imageStorageService
+    ) {}
+
     public function markAsForcePrioritized(int $account_id, string $account_number): array
     {
         $account = Account::where('id', $account_id)
@@ -49,9 +56,15 @@ class AccountService
     }
     public function contactRecording(array $data, string $userId)
     {
-        DB::beginTransaction();
+        $image = null;
 
         try {
+
+            if ($data["action_taken"] === ActionTaken::COLLECTED) {
+                $image = $this->imageStorageService->store($data['receipt_encoding']['receipt_image']);
+            }
+
+            DB::beginTransaction();
 
             $datetime = Carbon::now('Asia/Manila')->format('Y-m-d H:i:s');
 
@@ -85,10 +98,19 @@ class AccountService
                     ...$data["for_restructuring"],
                 ]);
             } else if ($data["action_taken"] === ActionTaken::COLLECTED) {
+                $imageDetails = $this->imageRepository->create([
+                    ...$image,
+                    'uploaded_by' => $userId,
+                ]);
+
                 ReceiptEncoding::create([
-                    ...$data["receipt_encoding"],
+                    'payment_type' => $data['receipt_encoding']['payment_type'],
+                    'ar_number' => $data['receipt_encoding']['ar_number'],
+                    'ar_date' => $data['receipt_encoding']['ar_date'],
+                    'amount' => $data['receipt_encoding']['amount'],
                     'account_id' => $data["account_id"],
                     'contact_recording_id' => $contactRecording->id,
+                    'receipt_image_id' => $imageDetails->id,
                 ]);
             } else if (in_array($data["action_taken"], ActionTaken::EARLYENDORSED)) {
                 EarlyEndorsed::create([
@@ -98,7 +120,6 @@ class AccountService
                     'remarks' => $data["remarks"] ?? null,
                 ]);
             }
-
             if ($data["next_action_plan"] === NextActionPlan::PROMISETOPAY) {
                 PromiseToPay::create([
                     'account_id' => $data["account_id"],
@@ -144,16 +165,29 @@ class AccountService
             return [
                 'success' => true,
                 'data' => [
-                    'id' => $data["account_id"],
-                    'data' => $data,
+                    'id' => $data['account_id'],
+                    'contact_recording_id' => $contactRecording->id,
                 ],
             ];
-        } catch (\Exception $e) {
-            DB::rollBack();
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if ($image !== null) {
+                try {
+                    $this->imageStorageService->delete($image['disk'], $image['path']);
+                } catch (\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
+
+            report($e);
+
             return [
                 'success' => false,
-                'message' => $e->getMessage(),
-                'code' => 404,
+                'message' => 'Failed to save contact recording.', // $e->getMessage(), //,
+                'code' => 500,
             ];
         }
     }

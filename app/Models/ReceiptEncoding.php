@@ -19,7 +19,7 @@ class ReceiptEncoding extends Model
         'ar_number',
         'ar_date',
         'amount',
-        'receipt_image_path',
+        'receipt_image_id',
         'status'
     ];
 

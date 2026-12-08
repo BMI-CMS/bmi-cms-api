@@ -5,7 +5,6 @@ return [
     'events' => [
 
         'LUCAS' => [
-
             'DEPOSIT_CREATED' => [
                 'method' => 'POST',
                 'endpoint' => '/api/v1/integrations/lucas/ch-authorization',

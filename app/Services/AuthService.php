@@ -17,7 +17,7 @@ class AuthService
 
     public function login(array $credentials)
     {
-        $result =  $this->hmacClientService->send2($credentials);
+        $result =  $this->hmacClientService->login($credentials);
 
         if (!$result->successful()) {
             $errorCode = $result->json('code');

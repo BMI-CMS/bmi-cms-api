@@ -66,31 +66,6 @@ class ImageStorageService
         );
     }
 
-    // public function response(
-    //     string $disk,
-    //     string $path,
-    //     string $mimeType
-    // ): StreamedResponse {
-    //     $storage = Storage::disk($disk);
-
-    //     if (!$storage instanceof FilesystemAdapter) {
-    //         throw new RuntimeException('Unsupported storage adapter.');
-    //     }
-
-    //     abort_unless($storage->exists($path), 404);
-
-    //     return $storage->response(
-    //         $path,
-    //         basename($path),
-    //         [
-    //             'Content-Type' => $mimeType,
-    //             'Cache-Control' => 'private, no-store',
-    //             'X-Content-Type-Options' => 'nosniff',
-    //         ],
-    //         'inline'
-    //     );
-    // }
-
     public function delete(string $disk, string $path): void
     {
         if (!Storage::disk($disk)->delete($path)) {

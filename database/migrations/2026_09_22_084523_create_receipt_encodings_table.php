@@ -33,6 +33,10 @@ return new class extends Migration
             $table->dateTime('ar_date');
             $table->decimal('amount', 15, 2)->default(0.00);;
             $table->string('receipt_image_path')->nullable();
+            $table->foreignId('receipt_image_id')
+                ->nullable()
+                ->constrained('images')
+                ->nullOnDelete();
             $table->softDeletes();
             $table->timestamp('created_at')->index();
             $table->timestamp('updated_at');

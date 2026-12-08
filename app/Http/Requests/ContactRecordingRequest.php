@@ -87,7 +87,14 @@ class ContactRecordingRequest extends FormRequest
                     'receipt_encoding.ar_number' => 'required|string|max:50',
                     'receipt_encoding.ar_date' => 'required|date',
                     'receipt_encoding.amount' => 'required|numeric|min:0',
-                    'receipt_encoding.receipt_image_path' => 'required|string|max:255'
+                    'receipt_encoding.receipt_image' => [
+                        'required',
+                        'file',
+                        'image',
+                        'mimes:jpg,jpeg,png',
+                        'max:5120',
+                        'dimensions:max_width=6000,max_height=6000',
+                    ],
                 ],
             ]
         ];

@@ -18,6 +18,7 @@ class DepositEncoding extends Model
         'deposit_slip',
         'status',
         'remarks',
-        'submission_version'
+        'submission_version',
+        'deposit_slip_id'
     ];
 }

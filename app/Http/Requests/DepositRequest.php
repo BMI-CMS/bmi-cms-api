@@ -31,7 +31,14 @@ class DepositRequest extends FormRequest
             'total_deposit_amount' => 'required|numeric|min:0',
             'deposit_charge' => 'required|numeric|min:0',
             'deposit_amount' => 'required|numeric|min:0',
-            'deposit_slip' => 'required|string|max:255'
+            'deposit_slip' => [
+                'required',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png',
+                'max:5120',
+                'dimensions:max_width=6000,max_height=6000',
+            ],
         ];
     }
 }

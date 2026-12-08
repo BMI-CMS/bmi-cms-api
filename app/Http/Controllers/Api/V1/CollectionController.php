@@ -68,10 +68,4 @@ class CollectionController extends Controller
             'data' =>  $result['data'],
         ]);
     }
-
-    public function testLang(Request $request)
-    {
-        error_log($request);
-        return $request;
-    }
 }

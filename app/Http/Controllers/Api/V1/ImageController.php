@@ -16,17 +16,17 @@ class ImageController extends Controller
         private ImageStorageService $imageStorageService
     ) {}
 
-    public function store(ImageUploadRequest $request)
-    {
-        $image = $this->imageService->upload(
-            $request->file('image'),
-            (string) $request->user()->username
-        );
+    // public function store(ImageUploadRequest $request)
+    // {
+    //     $image = $this->imageService->upload(
+    //         $request->file('image'),
+    //         (string) $request->user()->username
+    //     );
 
-        return (new ImageResource($image))
-            ->response()
-            ->setStatusCode(201);
-    }
+    //     return (new ImageResource($image))
+    //         ->response()
+    //         ->setStatusCode(201);
+    // }
 
     public function show(Request $request, int $id)
     {

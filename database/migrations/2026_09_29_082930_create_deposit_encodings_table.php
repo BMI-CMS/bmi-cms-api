@@ -23,9 +23,12 @@ return new class extends Migration
             $table->decimal('total_deposit_amount', 15, 2);
             $table->decimal('deposit_charge', 15, 2);
             $table->decimal('deposit_amount', 15, 2);
-            $table->string('deposit_slip', 255)->nullable();
             $table->string('status', 20);
             $table->string('remarks', 255)->nullable();
+            $table->foreignId('deposit_slip_id')
+                ->nullable()
+                ->constrained('images')
+                ->nullOnDelete();
             $table->timestamps();
         });
     }

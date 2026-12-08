@@ -12,10 +12,10 @@ Route::prefix('integrations')->group(function () {
             Route::post('/disapproved-early-endorsed-account', [LucasIntegrationController::class, 'updateEarlyEndorsedApprovalStatus']);
             Route::get('/notice-and-demand-account', [LucasIntegrationController::class, 'noticeAndDemand']);
             Route::patch('/ch-authorization', [LucasIntegrationController::class, 'updateEarlyEndorsedApprovalStatus']);
+            Route::patch('/deposit-status', [LucasIntegrationController::class, 'updateDepositStatus']);
         });
     });
 
-    Route::post('/lucas/ch-authorization', [CollectionController::class, 'testLang']);
-    Route::patch('/lucas/deposit-status', [LucasIntegrationController::class, 'updateDepositStatus']);
+    Route::patch('/lucas/test/deposit-status', [LucasIntegrationController::class, 'updateDepositStatus']);
     Route::prefix('lms')->group(function () {});
 });

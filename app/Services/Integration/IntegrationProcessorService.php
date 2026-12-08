@@ -20,7 +20,6 @@ class IntegrationProcessorService
     public function process(IntegrationOutbox $outbox): void
     {
         try {
-
             $destination = $outbox->destination_system->value;
 
             $event = $outbox->event_type->value;
