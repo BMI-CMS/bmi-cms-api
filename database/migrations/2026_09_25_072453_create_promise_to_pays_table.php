@@ -21,6 +21,7 @@ return new class extends Migration
                 ->cascadeOnDelete();
             $table->decimal('ptp_amount', 15, 2);
             $table->date('ptp_date');
+            $table->string('payment_channel');
             $table->softDeletes();
             $table->timestamps();
         });

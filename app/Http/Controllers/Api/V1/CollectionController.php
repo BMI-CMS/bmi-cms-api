@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Services\CollectionService;
 use Illuminate\Http\JsonResponse;
+use App\Http\Requests\DepositRequest;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
 
 class CollectionController extends Controller
@@ -13,58 +15,57 @@ class CollectionController extends Controller
         protected CollectionService $collectionService
     ) {}
 
-    /**
-     * Display a listing of assigned collection accounts for demo.
-     */
-    public function index(Request $request): JsonResponse
+    public function index(): JsonResponse
     {
-        $filters = $request->only(['status', 'dpd_bucket', 'search']);
-        $result = $this->collectionService->getCollections($filters);
+        $collectionList = $this->collectionService->getCollections(Auth::user()->username);
 
         return response()->json([
             'message' => 'Collection accounts retrieved successfully.',
-            'data' => $result,
+            'data' => $collectionList
         ]);
     }
 
-    /**
-     * Display the specified collection account details.
-     */
-    public function show(int $id): JsonResponse
+    public function processCutoff()
     {
-        $result = $this->collectionService->getCollectionDetail($id);
+        $result = $this->collectionService->processCutoff(Auth::user()->username);
+
+        if (!$result['success']) {
+            return response()->json([
+                'message' => $result['message'],
+            ], $result['code']);
+        }
 
         return response()->json([
-            'message' => 'Collection account details retrieved successfully.',
-            'data' => $result,
+            'message' => 'Successfully Saved',
+            'data' => $result['data'],
         ]);
     }
 
-    /**
-     * Record a collection action / field visit activity.
-     */
-    public function recordAction(Request $request, int $id): JsonResponse
+    public function cutoffHistory()
     {
-        $data = $request->all();
-        $result = $this->collectionService->recordAction($id, $data);
+        $cutoffHistory = $this->collectionService->cutoffHistory();
 
         return response()->json([
-            'message' => 'Collection action recorded successfully.',
-            'data' => $result,
-        ], 201);
+            'message' => 'Cut off history retrieved successfully.',
+            'data' =>  $cutoffHistory
+        ]);
     }
 
-    /**
-     * Record a field collection payment receipt.
-     */
-    public function recordReceipt(Request $request, int $id): JsonResponse
+    public function deposit(DepositRequest $request)
     {
-        $data = $request->all();
-        $result = $this->collectionService->recordReceipt($id, $data);
+        $validated = $request->validated();
+
+        $result = $this->collectionService->deposit(Auth::user()->username, Auth::user()->full_name, $validated);
+
+        if (!$result['success']) {
+            return response()->json([
+                'message' => $result['message'],
+            ], $result['code']);
+        }
 
         return response()->json([
-            'message' => 'Payment receipt recorded successfully.',
-            'data' => $result,
-        ], 201);
+            'message' => 'Deposit encoded successfully.',
+            'data' =>  $result['data'],
+        ]);
     }
 }

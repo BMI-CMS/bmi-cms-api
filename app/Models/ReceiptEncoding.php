@@ -14,10 +14,16 @@ class ReceiptEncoding extends Model
         'contact_recording_id',
         'for_repossession_id',
         'collection_id',
+        'reference_number',
         'payment_type',
         'ar_number',
         'ar_date',
         'amount',
-        'receipt_image_path',
+        'receipt_image_id',
+        'status'
+    ];
+
+    protected $casts = [
+        'amount' => 'decimal:2',
     ];
 }

@@ -105,32 +105,32 @@ class AccountsOtherInstitutionSeeder extends Seeder
         $rmIds = $this->usersByRole(10)->pluck('id');
 
         $noContactRecording = $this->getNoContactRecording($dueToday);
-        $verlappingConditions = $this->getOverlappingConditions($dueToday);
-        $notCoveredByAnyRule = $this->getNotCoveredByAnyRule($dueToday);
-        $scheduledByDueDate = $this->getScheduledByDueDate(
-            $dueEarlierThisMonth,
-            $dueLaterThisMonth,
-            $dueNextMonth,
-            $dueLastMonth
-        );
-        $noPaymentsBeyondNP3 = $this->getNoPaymentsBeyondNP3($dueToday);
-        $withContactRecording = $this->getWithContactRecording($dueEarlierThisMonth);
-        $currentCategory = $this->getCurrentCategory($dueEarlierThisMonth);
-        $precendenceWithDueNextActionPlan = $this->getPrecendenceWithDueNextActionPlan($dueEarlierThisMonth);
-        $multipleRecordings = $this->getMultipleRecordings($dueEarlierThisMonth, $dueLastMonth);
-        $outOfScope = $this->getOutOfScope($dueEarlierThisMonth);
+        // $verlappingConditions = $this->getOverlappingConditions($dueToday);
+        // $notCoveredByAnyRule = $this->getNotCoveredByAnyRule($dueToday);
+        // $scheduledByDueDate = $this->getScheduledByDueDate(
+        //     $dueEarlierThisMonth,
+        //     $dueLaterThisMonth,
+        //     $dueNextMonth,
+        //     $dueLastMonth
+        // );
+        // $noPaymentsBeyondNP3 = $this->getNoPaymentsBeyondNP3($dueToday);
+        // $withContactRecording = $this->getWithContactRecording($dueEarlierThisMonth);
+        // $currentCategory = $this->getCurrentCategory($dueEarlierThisMonth);
+        // $precendenceWithDueNextActionPlan = $this->getPrecendenceWithDueNextActionPlan($dueEarlierThisMonth);
+        // $multipleRecordings = $this->getMultipleRecordings($dueEarlierThisMonth, $dueLastMonth);
+        // $outOfScope = $this->getOutOfScope($dueEarlierThisMonth);
 
         $accounts = [
             ...$noContactRecording,
-            ...$verlappingConditions,
-            ...$notCoveredByAnyRule,
-            ...$scheduledByDueDate,
-            ...$noPaymentsBeyondNP3,
-            ...$withContactRecording,
-            ...$currentCategory,
-            ...$precendenceWithDueNextActionPlan,
-            ...$multipleRecordings,
-            ...$outOfScope,
+            // ...$verlappingConditions,
+            // ...$notCoveredByAnyRule,
+            // ...$scheduledByDueDate,
+            // ...$noPaymentsBeyondNP3,
+            // ...$withContactRecording,
+            // ...$currentCategory,
+            // ...$precendenceWithDueNextActionPlan,
+            // ...$multipleRecordings,
+            // ...$outOfScope,
         ];
 
         $assignedCH = $this->pick($chIds);
@@ -190,8 +190,8 @@ class AccountsOtherInstitutionSeeder extends Seeder
 
         return [
             'account_number' => $accountNumber,
-            'customer_id' => 130000000 + $index,
-            'cust_code' => 130000000 + $index + 2,
+            // 'customer_id' => 130000000 + $index,
+            // 'cust_code' => 130000000 + $index + 2,
             'customer_name' => $this->fakeCustomerName($accountNumber),
             'monthly_amortization' => $monthlyAmortization,
             'last_payment_date' => $today->copy()->subMonthsNoOverflow($monthsUnpaid)->subDays(5)->toDateString(),

@@ -11,26 +11,20 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('for_repossessions', function (Blueprint $table) {
+        Schema::create('ch_validations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('account_id')
                 ->constrained('accounts')
                 ->cascadeOnDelete();
             $table->foreignId('contact_recording_id')
-                ->nullable()
                 ->constrained('contact_recordings')
                 ->cascadeOnDelete();
-            $table->foreignId('repossession_request_id')
-                ->nullable()
-                ->constrained('repossession_requests')
-                ->cascadeOnDelete();
-            $table->string('stockyard', 50)->nullable();
-            $table->string('payment_status', 20)->nullable();
-            $table->string('reason_for_unrepossessed', 50)->nullable();
-            $table->boolean('status')->default(false);
+            $table->string('next_action_plan', 60)->nullable();
+            $table->string('status', 60)->nullable();
+            $table->string('remark')->nullable();
+            $table->dateTime('next_action_date')->nullable()->index();
             $table->softDeletes();
-            $table->timestamp('created_at')->index();
-            $table->timestamp('updated_at');
+            $table->timestamps();
         });
     }
 
@@ -39,6 +33,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('for_repossessions');
+        Schema::dropIfExists('ch_validations');
     }
 };

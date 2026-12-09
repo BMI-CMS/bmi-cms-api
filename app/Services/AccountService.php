@@ -11,13 +11,22 @@ use App\Models\ReceiptEncoding;
 use App\Models\EarlyEndorsed;
 use App\Models\PromiseToPay;
 use App\Models\RepossessionRequest;
-use App\Models\SupportReassignment;
+use App\Models\ReassignmentHistory;
+use App\Models\CHValidation;
+use App\Models\NoticedAccount;
+use App\Helpers\GetDateHelper;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Http;
+use App\Repositories\ImageRepository;
+
 
 class AccountService
 {
+    public function __construct(
+        private ImageRepository $imageRepository,
+        protected ImageStorageService $imageStorageService
+    ) {}
+
     public function markAsForcePrioritized(int $account_id, string $account_number): array
     {
         $account = Account::where('id', $account_id)
@@ -45,26 +54,41 @@ class AccountService
             ],
         ];
     }
-    public function contactRecording(array $data, int $userId, string $userName)
+    public function contactRecording(array $data, string $userId)
     {
-        DB::beginTransaction();
+        $image = null;
 
         try {
+
+            if ($data["action_taken"] === ActionTaken::COLLECTED) {
+                $image = $this->imageStorageService->store($data['receipt_encoding']['receipt_image']);
+            }
+
+            DB::beginTransaction();
+
             $datetime = Carbon::now('Asia/Manila')->format('Y-m-d H:i:s');
 
             $contactRecording = ContactRecording::create([
                 'account_id' => $data["account_id"],
-                'current_category' => $data["current_category"],
+                'current_category' => $data["current_category"] ?? null,
                 'follow_up_mode' => $data["follow_up_mode"],
                 'action_taken' => $data["action_taken"],
+                'sub_action_taken' => $data["sub_action_taken"] ?? null,
                 'reason_for_default' => $data["reason_for_default"],
-                'next_action_plan' =>  $data["next_action_plan"],
-                'remarks' =>  $data["remarks"],
+                'sub_reason_for_default' => $data["sub_reason_for_default"] ?? null,
+                'next_action_plan' => $data["next_action_plan"],
+                'remarks' =>  $data["remarks"] ?? null,
                 'geotagging' => $data["geotagging"],
                 'recorded_by' => $userId,
                 'contact_date' =>  $datetime,
-                'next_action_date' => $data["next_action_date"]
+                'next_action_date' => GetDateHelper::nextActionDate($data["action_taken"], $data["next_action_plan"], $data["next_action_date"])
             ]);
+
+            Account::where('id', $data["account_id"])
+                ->where('is_contacted', false)
+                ->update([
+                    'is_contacted' => true
+                ]);
 
             if ($data["action_taken"] === ActionTaken::OFFERRESTRUCTURING) {
                 Restructuring::create([
@@ -73,102 +97,67 @@ class AccountService
                     'outstanding_balance' => $data["outstanding_balance"],
                     ...$data["for_restructuring"],
                 ]);
-
-                $response = Http::post('http://127.0.0.1:8000/api/v1/integrations/for-restructuring-account', [
-                    'customer_name' => $data["customer_name"],
-                    'account_number' => $data["account_number"],
-                    'outstanding_balance' => $data["outstanding_balance"],
-                    'conducted_by' => $userName,
-                    'requested_date' => $contactRecording->contact_date,
-                    ...$data["for_restructuring"],
+            } else if ($data["action_taken"] === ActionTaken::COLLECTED) {
+                $imageDetails = $this->imageRepository->create([
+                    ...$image,
+                    'uploaded_by' => $userId,
                 ]);
 
-                if ($response->failed()) {
-                    DB::rollBack();
-
-                    return [
-                        'success' => false,
-                        'message' => $response->json('message')
-                            ?? 'Webhook request failed.',
-                        'code' => $response->status(),
-                    ];
-                }
-            } else if ($data["action_taken"] === ActionTaken::COLLECTED) {
                 ReceiptEncoding::create([
-                    ...$data["collected"],
+                    'payment_type' => $data['receipt_encoding']['payment_type'],
+                    'ar_number' => $data['receipt_encoding']['ar_number'],
+                    'ar_date' => $data['receipt_encoding']['ar_date'],
+                    'amount' => $data['receipt_encoding']['amount'],
                     'account_id' => $data["account_id"],
                     'contact_recording_id' => $contactRecording->id,
+                    'receipt_image_id' => $imageDetails->id,
                 ]);
             } else if (in_array($data["action_taken"], ActionTaken::EARLYENDORSED)) {
                 EarlyEndorsed::create([
                     'account_id' => $data["account_id"],
                     'contact_recording_id' => $contactRecording->id,
                     'reason_of_endorsement' => $data["action_taken"],
-                    'remarks' => $data["remarks"],
+                    'remarks' => $data["remarks"] ?? null,
                 ]);
-
-                $response = Http::post('http://127.0.0.1:8000/api/v1/integrations/early-endorsed-account', [
-                    'customer_name' => $data["customer_name"],
-                    'account_number' =>  $data["account_number"],
-                    'outstanding_balance' => $data["outstanding_balance"],
-                    'reason_for_early_endorsement' => $data["action_taken"],
-                    'requested_date' => $contactRecording->contact_date,
-                    'conducted_by' => $userName,
-                    'remarks' => $data["remarks"],
-                ]);
-
-                if ($response->failed()) {
-                    DB::rollBack();
-
-                    return [
-                        'success' => false,
-                        'message' => $response->json('message')
-                            ?? 'Webhook request failed.',
-                        'code' => $response->status(),
-                    ];
-                }
             }
-
             if ($data["next_action_plan"] === NextActionPlan::PROMISETOPAY) {
                 PromiseToPay::create([
-                    ...$data["promise_to_pay"],
                     'account_id' => $data["account_id"],
                     'contact_recording_id' => $contactRecording->id,
+                    ...$data["promise_to_pay"],
                 ]);
             } else if ($data["next_action_plan"] === NextActionPlan::FORREPO) {
                 RepossessionRequest::create([
-                    ...$data["for_repo"],
                     'account_id' => $data["account_id"],
                     'contact_recording_id' => $contactRecording->id,
+                    ...$data["for_repo"],
                 ]);
             } else if ($data["next_action_plan"] === NextActionPlan::FORSUPPORTCC) {
-                SupportReassignment::create([
-                    ...$data["for_support_cc"],
+                $account = Account::findOrFail($data["account_id"]);
+
+                $account->update([
+                    'assigned_cc_id' => $data["for_support_cc"]["new_assigned_id"]
+                ]);
+
+                ReassignmentHistory::create([
                     'account_id' => $data["account_id"],
-                    'contact_recording_id' => $contactRecording->id,
-                    'next_action_date' => $data["next_action_date"]
+                    'previous_assigned_id' => $userId,
+                    'new_assigned_id' => $data["for_support_cc"]["new_assigned_id"],
+                    'assigned_by' => $userId
                 ]);
             } else if (in_array($data["next_action_plan"], NextActionPlan::FORNOTICEANDDEMAND)) {
-                $response = Http::post('http://127.0.0.1:8000/api/v1/integrations/notice-and-demand-account', [
-                    'customer_name' => $data["customer_name"],
-                    'account_number' => $data["account_number"],
-                    'outstanding_balance' => $data["outstanding_balance"],
-                    'demand_letter_type' => $data["next_action_plan"],
-                    'requested_date' => $contactRecording->contact_date,
-                    'remarks' => $data["remarks"],
-                    'conducted_by' => $userName
+                NoticedAccount::create([
+                    'account_id' => $data["account_id"],
+                    'contact_recording_id' => $contactRecording->id,
+                    'letter_type' => $contactRecording->id,
+                    'reason_for_notice' => $data["next_action_plan"],
+                    'remarks' => $data["remarks"] ?? null,
                 ]);
-
-                if ($response->failed()) {
-                    DB::rollBack();
-
-                    return [
-                        'success' => false,
-                        'message' => $response->json('message')
-                            ?? 'Webhook request failed.',
-                        'code' => $response->status(),
-                    ];
-                }
+            } else if ($data["next_action_plan"] === NextActionPlan::FORCHVALIDATION) {
+                CHValidation::create([
+                    'account_id' => $data["account_id"],
+                    'contact_recording_id' => $contactRecording->id
+                ]);
             }
 
             DB::commit();
@@ -176,16 +165,29 @@ class AccountService
             return [
                 'success' => true,
                 'data' => [
-                    'id' => $data["account_id"],
-                    'data' => $data,
+                    'id' => $data['account_id'],
+                    'contact_recording_id' => $contactRecording->id,
                 ],
             ];
-        } catch (\Exception $e) {
-            DB::rollBack();
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if ($image !== null) {
+                try {
+                    $this->imageStorageService->delete($image['disk'], $image['path']);
+                } catch (\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
+
+            report($e);
+
             return [
                 'success' => false,
-                'message' => $e,
-                'code' => 404,
+                'message' => 'Failed to save contact recording.', // $e->getMessage(), //,
+                'code' => 500,
             ];
         }
     }

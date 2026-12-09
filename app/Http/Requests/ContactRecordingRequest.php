@@ -29,16 +29,17 @@ class ContactRecordingRequest extends FormRequest
         $nextActionField = $this->nextActionFieldMap();
 
         $rules = [
-            'customer_name' => 'required|string|max:255',
-            'account_number' => 'required|string|max:15',
-            'outstanding_balance' => 'required|numeric|min:0',
             'account_id' => 'required|integer|min:1',
-            'current_category' => 'required|string|max:70',
+            // 'customer_name' => 'required|string|max:255',
+            // 'account_number' => 'required|string|max:15',
+            'outstanding_balance' => 'required|numeric|min:0',
+            'current_category' => 'string|max:70',
             'follow_up_mode' => 'required|string|max:30',
             'reason_for_default' => 'required|string|max:50',
-            'action_taken' => 'required|string|max:30',
+            'sub_reason_for_default' => 'string|max:30',
+            'action_taken' => 'required|string|max:50',
+            'sub_action_taken' => 'string|max:30',
             'next_action_plan' => 'required|string|max:60',
-            'assigned_support_cc' => 'string|max:10',
             'remarks' => 'string|max:255',
             'geotagging' => 'required|string|max:255',
             'next_action_date' => 'required|date',
@@ -80,13 +81,20 @@ class ContactRecordingRequest extends FormRequest
                 ],
             ],
             'COLLECTED' => [
-                'field' => 'collected',
+                'field' => 'receipt_encoding',
                 'rules' => [
-                    'collected.payment_type' => 'required|string|max:50',
-                    'collected.ar_number' => 'required|string|max:50',
-                    'collected.ar_date' => 'required|date',
-                    'collected.amount' => 'required|numeric|min:0',
-                    'collected.receipt_image_path' => 'required|string|max:255'
+                    'receipt_encoding.payment_type' => 'required|string|max:50',
+                    'receipt_encoding.ar_number' => 'required|string|max:50',
+                    'receipt_encoding.ar_date' => 'required|date',
+                    'receipt_encoding.amount' => 'required|numeric|min:0',
+                    'receipt_encoding.receipt_image' => [
+                        'required',
+                        'file',
+                        'image',
+                        'mimes:jpg,jpeg,png',
+                        'max:5120',
+                        'dimensions:max_width=6000,max_height=6000',
+                    ],
                 ],
             ]
         ];
@@ -94,14 +102,15 @@ class ContactRecordingRequest extends FormRequest
     protected function nextActionFieldMap(): array
     {
         return [
-            'Promise to Pay' => [
+            'PROMISE TO PAY' => [
                 'field' => 'promise_to_pay',
                 'rules' => [
-                    'promise_to_pay.ptp_amount' => 'required|numeric|min:0',
-                    'promise_to_pay.ptp_date' => 'required|date'
+                    'promise_to_pay.ptp_amount' => 'required|string|max:50',
+                    'promise_to_pay.ptp_date' => 'required|date',
+                    'promise_to_pay.payment_channel' => 'required|string|max:20'
                 ],
             ],
-            'For Repo' => [
+            'FOR REPO' => [
                 'field' => 'for_repo',
                 'rules' => [
                     'for_repo.customer_capacity' => 'required|string|max:15',
@@ -109,12 +118,12 @@ class ContactRecordingRequest extends FormRequest
                     'for_repo.customer_character' => 'required|string|max:20'
                 ],
             ],
-            'For Support CC' => [
+            'FOR SUPPORT CC VISIT' => [
                 'field' => 'for_support_cc',
                 'rules' => [
                     'for_support_cc.new_assigned_id' => 'required|integer|min:1'
                 ],
-            ],
+            ]
         ];
     }
 }

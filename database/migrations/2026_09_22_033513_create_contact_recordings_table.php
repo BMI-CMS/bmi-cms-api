@@ -18,12 +18,14 @@ return new class extends Migration
                 ->cascadeOnDelete();
             $table->string('current_category', 70)->nullable();
             $table->string('follow_up_mode', 30);
-            $table->string('action_taken', 30);
+            $table->string('action_taken', 50);
+            $table->string('sub_action_taken', 30)->nullable();
             $table->string('reason_for_default', 50)->nullable();
+            $table->string('sub_reason_for_default', 30)->nullable();;
             $table->string('next_action_plan', 60)->nullable();
             $table->string('remarks', 255)->nullable();
             $table->string('geotagging', 255)->nullable();
-            $table->unsignedBigInteger('recorded_by')->index();
+            $table->string('recorded_by', 8);
             $table->dateTime('contact_date')->nullable()->index();
             $table->dateTime('next_action_date')->nullable()->index();
             $table->softDeletes();

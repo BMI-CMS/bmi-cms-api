@@ -5,8 +5,8 @@ namespace App\Services;
 use App\Constants\Period;
 use App\Helpers\AllocateAccountsHelper;
 use App\Repositories\DashboardRepository;
-use Carbon\Carbon;
-use App\Models\CmsUser;
+use App\Models\Account;
+use App\Models\User;
 
 class DashboardService
 {
@@ -15,7 +15,7 @@ class DashboardService
         protected SettingService $settingService
     ) {}
 
-    public function getSummary(int $userId)
+    public function getSummary(string $userId)
     {
         $getAccountPerformance = $this->dashboardRepository->getAccountPerformance($userId);
 
@@ -38,12 +38,12 @@ class DashboardService
         ];
     }
 
-    public function getAssignedAccounts(CmsUser $user, string $period)
+    public function getAssignedAccounts(User $user, string $period)
     {
         if ($period === Period::DAILY) {
-            $getAccounts = $this->dashboardRepository->getDailyAccounts($user["id"]);
+            $getAccounts = $this->dashboardRepository->getDailyAccounts($user["username"]);
         } else {
-            $getAccounts = $this->dashboardRepository->getMonthlyAccounts($user["id"]);
+            $getAccounts = $this->dashboardRepository->getMonthlyAccounts($user["username"]);
         }
 
         $accountsByPSGC = [];
@@ -113,7 +113,7 @@ class DashboardService
             $accountAllocation[] =  [
                 'profile' => [
                     "id" =>  $count,
-                    "psgc_code" => $psgcCode,
+                    "psgc_code" => "$psgcCode",
                     "username" => $user["name"] . " $count"
                 ],
                 'visit_plan' => AllocateAccountsHelper::accountsClassification(array_values($accounts))
@@ -123,81 +123,73 @@ class DashboardService
         return $accountAllocation;
     }
 
-    public function assignedAccountsByPSGC(int $userId)
+    public function assignedAccountsByPSGC(string $userId)
     {
-        // new shape for PSGC account data
-        //         "account_number": "7200001700",
-        // "customer_name": "Sadie Jakubowski",
-        // "monthly_amortization": "2734.22",
-        // "dpd_bucket": "DPD 91-120",
-        // "outstanding_balance": "32810.64",
-        // "account_classification": "For Repo"
-        $getAccounts = $this->dashboardRepository->getVisitPlanAccounts($userId, Carbon::today(), Carbon::now()->endOfMonth());
+        $getAccounts = $this->dashboardRepository->getMonthlyAccounts($userId);
 
         $accountsByPSGC = [];
         $unclassified = [];
 
-        foreach ($getAccounts as $item) {
+        foreach ($getAccounts['for_visit'] as $item) {
             $account = [
                 'account_id' => $item->id,
                 'account_number' => $item->account_number,
                 'customer_name' => $item->customer_name,
                 'monthly_amortization' => $item->monthly_amortization,
-                'past_due_balance' => $item->past_due_balance,
                 'dpd_bucket' => $item->dpd_bucket,
-                'outstanding_balance' => $item->outstanding_balance,
-                'last_payment_date' => $item->last_payment_date,
-                'asset' => $item->asset,
-                'payment_status' => $item->payment_status,
-                'is_force_prioritized' => $item->is_force_prioritized,
-                'psgc_code' => $item->psgc_code,
-                'is_contacted' => $item->is_contacted,
-                'assigned_cc_id' => $item->assigned_cc_id,
-                'assigned_ch_id' => $item->assigned_ch_id,
-                'assigned_am_ar_id' => $item->assigned_am_ar_id,
-                'assigned_rm_dh_id' => $item->assigned_rm_dh_id,
-                'unit_lot_block' => $item->unit_lot_block,
-                'street_name' => $item->street_name,
-                'subdivision_village' => $item->subdivision_village,
-                'province' => $item->province,
-                'postal_code' => $item->postal_code,
-                'barangay' => $item->barangay,
-                'city_municipality' => $item->city_municipality,
-                'region' => $item->region,
-                'contact_number' => $item->contact_number,
-                'email' => $item->email,
-                'social_media_account' => $item->social_media_account,
-                'due_date' => $item->due_date,
-                'current_category' => $item->current_category,
-                'next_action_date' => $item->next_action_date,
-                'next_action_plan' => $item->next_action_plan,
-                'activity_records' => [],
+                'account_classification' => AllocateAccountsHelper::accountsClassificationPSGC([
+                    'dpd_bucket' =>  $item->dpd_bucket,
+                    'is_force_prioritized' => $item->is_force_prioritized,
+                    'next_action_date' => $item->next_action_date,
+                    'payment_status' => $item->payment_status,
+                    'next_action_plan' => $item->next_action_plan,
+                    'current_category' => $item->current_category,
+                ]),
+                'visited' => false
             ];
 
-            if ($item->contact_recording_id) {
-                $account['activity_records'][] = [
-                    'current_category' => $item->current_category,
-                    'follow_up_mode' => $item->follow_up_mode,
-                    'reason_for_default' => $item->reason_for_default,
-                    'action_taken' => $item->action_taken,
-                    'next_action_plan' => $item->next_action_plan,
-                    'remarks' => $item->remarks,
-                    'geotagging' => $item->geotagging,
-                    'recorded_by' => $item->recorded_by,
-                    'contact_date' => $item->contact_date,
-                ];
-            }
+            // if ($item->contact_recording_id) {
+            //     $account['activity_records'][] = [
+            //         'current_category' => $item->current_category,
+            //         'follow_up_mode' => $item->follow_up_mode,
+            //         'reason_for_default' => $item->reason_for_default,
+            //         'action_taken' => $item->action_taken,
+            //         'next_action_plan' => $item->next_action_plan,
+            //         'remarks' => $item->remarks,
+            //         'geotagging' => $item->geotagging,
+            //         'recorded_by' => $item->recorded_by,
+            //         'contact_date' => $item->contact_date,
+            //     ];
+            // }
 
-            $account['account_classification'] = AllocateAccountsHelper::accountsClassificationPSGC($account);
+            // $account['account_classification'] = AllocateAccountsHelper::accountsClassificationPSGC($account);
 
-            if ($account['account_classification'] === null) {
-                $unclassified[] = $account['account_number'];
-            }
+            // if ($account['account_classification'] === null) {
+            //     $unclassified[] = $account['account_number'];
+            // }
 
             $accountsByPSGC[$item->psgc_code . ' - ' . $item->barangay][] = $account;
         }
 
+
         return $accountsByPSGC;
+    }
+
+    // public function accountDetails(int $accountId)
+    // {
+    //     return $accountId;
+    // }
+
+    public function getListOfSupportCCbyItCH(string $userId, string $chId)
+    {
+        return Account::select([
+            'assigned_collector_id',
+            'collector_name',
+        ])
+            ->where('assigned_supervisor_id', $chId)
+            ->where('assigned_collector_id', '!=', $userId)
+            ->distinct()
+            ->get();
     }
 
     // Higher ups

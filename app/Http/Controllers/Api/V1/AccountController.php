@@ -34,12 +34,10 @@ class AccountController extends Controller
 
     public function contactRecording(ContactRecordingRequest $request)
     {
-
         $validated = $request->validated();
 
-        $result = $this->accountService->contactRecording($validated, Auth::user()->cmsUser->id, Auth::user()->cmsUser->name);
+        $result = $this->accountService->contactRecording($validated, Auth::user()->username);
 
-        return $result;
         if (!$result['success']) {
             return response()->json([
                 'message' => $result['message'],

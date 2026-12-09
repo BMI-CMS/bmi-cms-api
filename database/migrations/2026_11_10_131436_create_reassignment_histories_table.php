@@ -11,16 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('customer_details', function (Blueprint $table) {
+        Schema::create('reassignment_histories', function (Blueprint $table) {
             $table->id();
             $table->foreignId('account_id')
-                ->unique()
                 ->constrained('accounts')
                 ->cascadeOnDelete();
-            $table->string('contact_number', 30);
-            $table->string('email');
-            $table->string('social_media_account');
-            $table->softDeletes();
+            $table->foreignId('previous_assigned_id');
+            $table->foreignId('new_assigned_id');
+            $table->foreignId('assigned_by')
+                ->constrained('cms_users')
+                ->cascadeOnDelete();
             $table->timestamps();
         });
     }
@@ -30,6 +30,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('customer_details');
+        Schema::dropIfExists('reassignement_history');
     }
 };

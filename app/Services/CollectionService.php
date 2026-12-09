@@ -2,327 +2,337 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use App\Repositories\CollectionRepository;
+use App\Models\Collection;
+use App\Models\ReceiptEncoding;
+use App\Models\DepositEncoding;
+use App\Constants\ReceiptStatus;
+use App\Constants\DepositStatus;
+use App\Helpers\ReferenceNumberHelper;
+use App\Services\Integration\IntegrationOutboxService;
+use App\Enums\Integration\IntegrationSystem;
+use App\Enums\Integration\IntegrationEvent;
+use App\Repositories\ImageRepository;
+
+
 class CollectionService
 {
-    /**
-     * Get demo collection accounts list.
-     */
-    public function getCollections(array $filters = []): array
+
+    public function __construct(
+        protected CollectionRepository $collectionRepository,
+        private IntegrationOutboxService $integrationOutboxService,
+        private ImageRepository $imageRepository,
+        protected ImageStorageService $imageStorageService
+    ) {}
+
+    public function getCollections(string $userId): array
     {
-        $collections = [
-            [
-                'id' => 1,
-                'account_id' => 101,
-                'account_number' => 'ACC-2026-00101',
-                'customer_name' => 'Juan Dela Cruz',
-                'contact_number' => '0917-123-4567',
-                'asset' => 'Honda Click 125i (2024)',
-                'plate_number' => 'ND 1234',
-                'address' => [
-                    'street' => '123 Rizal St.',
-                    'barangay' => 'Barangay Central',
-                    'city' => 'Quezon City',
-                    'province' => 'Metro Manila',
-                    'psgc_code' => '137404000',
-                    'latitude' => 14.6507,
-                    'longitude' => 121.0494,
-                ],
-                'monthly_amortization' => 3850.00,
-                'past_due_balance' => 11550.00,
-                'outstanding_balance' => 65450.00,
-                'days_past_due' => 45,
-                'dpd_bucket' => '30-59 days',
-                'no_of_non_payments' => 3,
-                'last_payment_date' => '2026-08-15',
-                'due_date' => '2026-09-15',
-                'payment_status' => 'Delinquent',
-                'collection_status' => 'Pending Visit',
-                'priority' => 'High',
-                'is_force_prioritized' => true,
-                'assigned_collector' => 'Mark Santos',
-            ],
-            [
-                'id' => 2,
-                'account_id' => 102,
-                'account_number' => 'ACC-2026-00102',
-                'customer_name' => 'Maria Clara Santos',
-                'contact_number' => '0928-555-6789',
-                'asset' => 'Yamaha NMAX 155 (2025)',
-                'plate_number' => 'NC 5678',
-                'address' => [
-                    'street' => '45 Mabini Avenue',
-                    'barangay' => 'San Antonio',
-                    'city' => 'Pasig City',
-                    'province' => 'Metro Manila',
-                    'psgc_code' => '137403000',
-                    'latitude' => 14.5764,
-                    'longitude' => 121.0851,
-                ],
-                'monthly_amortization' => 5200.00,
-                'past_due_balance' => 5200.00,
-                'outstanding_balance' => 88400.00,
-                'days_past_due' => 22,
-                'dpd_bucket' => '1-29 days',
-                'no_of_non_payments' => 1,
-                'last_payment_date' => '2026-09-05',
-                'due_date' => '2026-09-28',
-                'payment_status' => 'Grace Period',
-                'collection_status' => 'Promised to Pay',
-                'priority' => 'Medium',
-                'is_force_prioritized' => false,
-                'assigned_collector' => 'Mark Santos',
-            ],
-            [
-                'id' => 3,
-                'account_id' => 103,
-                'account_number' => 'ACC-2026-00103',
-                'customer_name' => 'Roberto Bautista',
-                'contact_number' => '0919-888-2345',
-                'asset' => 'Suzuki Raider 150 Fi',
-                'plate_number' => 'NA 9012',
-                'address' => [
-                    'street' => '88 Bonifacio Rd.',
-                    'barangay' => 'Bagong Silang',
-                    'city' => 'Caloocan City',
-                    'province' => 'Metro Manila',
-                    'psgc_code' => '137501000',
-                    'latitude' => 14.7566,
-                    'longitude' => 121.0450,
-                ],
-                'monthly_amortization' => 4100.00,
-                'past_due_balance' => 16400.00,
-                'outstanding_balance' => 49200.00,
-                'days_past_due' => 92,
-                'dpd_bucket' => '90+ days',
-                'no_of_non_payments' => 4,
-                'last_payment_date' => '2026-06-30',
-                'due_date' => '2026-07-30',
-                'payment_status' => 'Critical Default',
-                'collection_status' => 'For Repossession Endorsement',
-                'priority' => 'Critical',
-                'is_force_prioritized' => true,
-                'assigned_collector' => 'Mark Santos',
-            ],
-            [
-                'id' => 4,
-                'account_id' => 104,
-                'account_number' => 'ACC-2026-00104',
-                'customer_name' => 'Grace Villanueva',
-                'contact_number' => '0935-777-4321',
-                'asset' => 'Honda Beat 110 (2024)',
-                'plate_number' => 'NE 3456',
-                'address' => [
-                    'street' => '12 MacArthur Highway',
-                    'barangay' => 'Potrero',
-                    'city' => 'Malabon City',
-                    'province' => 'Metro Manila',
-                    'psgc_code' => '137502000',
-                    'latitude' => 14.6644,
-                    'longitude' => 120.9789,
-                ],
-                'monthly_amortization' => 2950.00,
-                'past_due_balance' => 5900.00,
-                'outstanding_balance' => 41300.00,
-                'days_past_due' => 38,
-                'dpd_bucket' => '30-59 days',
-                'no_of_non_payments' => 2,
-                'last_payment_date' => '2026-08-20',
-                'due_date' => '2026-09-20',
-                'payment_status' => 'Delinquent',
-                'collection_status' => 'Visited',
-                'priority' => 'Medium',
-                'is_force_prioritized' => false,
-                'assigned_collector' => 'Mark Santos',
-            ],
-            [
-                'id' => 5,
-                'account_id' => 105,
-                'account_number' => 'ACC-2026-00105',
-                'customer_name' => 'Eduardo Ramos',
-                'contact_number' => '0908-333-8899',
-                'asset' => 'Kawasaki Barako II',
-                'plate_number' => 'NF 7890',
-                'address' => [
-                    'street' => '74 Quirino Avenue',
-                    'barangay' => 'Tambo',
-                    'city' => 'Parañaque City',
-                    'province' => 'Metro Manila',
-                    'psgc_code' => '137604000',
-                    'latitude' => 14.5097,
-                    'longitude' => 120.9950,
-                ],
-                'monthly_amortization' => 3400.00,
-                'past_due_balance' => 23800.00,
-                'outstanding_balance' => 37400.00,
-                'days_past_due' => 125,
-                'dpd_bucket' => '90+ days',
-                'no_of_non_payments' => 7,
-                'last_payment_date' => '2026-05-10',
-                'due_date' => '2026-06-10',
-                'payment_status' => 'Severe Delinquency',
-                'collection_status' => 'Unreachable',
-                'priority' => 'Critical',
-                'is_force_prioritized' => true,
-                'assigned_collector' => 'Mark Santos',
-            ],
-        ];
+        $collections = $this->collectionRepository->getUndepositedPayments($userId);
 
-        // Apply filters if provided
-        if (!empty($filters['status'])) {
-            $collections = array_values(array_filter($collections, fn($item) => strcasecmp($item['collection_status'], $filters['status']) === 0));
-        }
+        $collectionByAccountNumber = [];
+        $totalAmount = '0.00';
+        foreach ($collections as $collection) {
 
-        if (!empty($filters['dpd_bucket'])) {
-            $collections = array_values(array_filter($collections, fn($item) => strcasecmp($item['dpd_bucket'], $filters['dpd_bucket']) === 0));
-        }
+            $collectionByAccountNumber[] = [
+                'receipt_id' => $collection->receipt_id,
+                'account_number' => $collection->account_number,
+                'customer_name' => $collection->customer_name,
+                'monthly_amortization' => $collection->monthly_amortization,
+                'outstanding_balance' => $collection->outstanding_balance,
+                'past_due_balance' => $collection->past_due_balance,
+                'receipt_details' => [
+                    'payment_type' => $collection->payment_type,
+                    'ar_number' => $collection->ar_number,
+                    'ar_date' => $collection->ar_date,
+                    'amount' => $collection->amount,
+                    'receipt_image_path' => $collection->receipt_image_path,
+                    'collection_date' => $collection->created_at
+                ],
+            ];
 
-        if (!empty($filters['search'])) {
-            $search = strtolower($filters['search']);
-            $collections = array_values(array_filter($collections, function ($item) use ($search) {
-                return str_contains(strtolower($item['customer_name']), $search) ||
-                    str_contains(strtolower($item['account_number']), $search) ||
-                    str_contains(strtolower($item['asset']), $search);
-            }));
+            $totalAmount = bcadd(
+                $totalAmount,
+                $collection->amount,
+                2
+            );
         }
 
         return [
-            'total_count' => count($collections),
-            'summary' => [
-                'total_past_due' => array_sum(array_column($collections, 'past_due_balance')),
-                'total_outstanding' => array_sum(array_column($collections, 'outstanding_balance')),
-                'pending_visits' => count(array_filter($collections, fn($i) => $i['collection_status'] === 'Pending Visit')),
-                'critical_accounts' => count(array_filter($collections, fn($i) => $i['priority'] === 'Critical')),
-            ],
-            'items' => $collections,
+            'total_amount' => $totalAmount,
+            'collection_list' => $collectionByAccountNumber,
         ];
     }
 
-    /**
-     * Get detailed collection case by id.
-     */
-    public function getCollectionDetail(int $id): array
+    public function processCutoff(string $userId)
     {
-        return [
-            'id' => $id,
-            'account_id' => 100 + $id,
-            'account_number' => sprintf('ACC-2026-%05d', 100 + $id),
-            'customer_name' => 'Juan Dela Cruz',
-            'contact_number' => '0917-123-4567',
-            'alternate_contact' => '0922-987-6543',
-            'email' => 'juan.delacruz@example.com',
-            'asset_details' => [
-                'make_model' => 'Honda Click 125i (2024)',
-                'plate_number' => 'ND 1234',
-                'engine_number' => 'JF68E-987654',
-                'chassis_number' => 'MH1JF6810PK-12345',
-                'color' => 'Pearl Horizon White',
-            ],
-            'address' => [
-                'residence_address' => '123 Rizal St., Barangay Central, Quezon City',
-                'landmark' => 'Near Central Elementary School, blue gate',
-                'ownership' => 'Living with Parents',
-                'years_of_stay' => 8,
-                'latitude' => 14.6507,
-                'longitude' => 121.0494,
-            ],
-            'loan_summary' => [
-                'loan_type' => 'Motorcycle Financing',
-                'original_principal' => 95000.00,
-                'loan_term_months' => 36,
-                'terms_completed' => 17,
-                'remaining_terms' => 19,
-                'monthly_amortization' => 3850.00,
-                'outstanding_balance' => 65450.00,
-                'past_due_balance' => 11550.00,
-                'penalty_charges' => 950.00,
-                'total_amount_due' => 12500.00,
-                'days_past_due' => 45,
-                'dpd_bucket' => '30-59 days',
-                'last_payment_date' => '2026-08-15',
-                'last_payment_amount' => 3850.00,
-            ],
-            'collection_info' => [
-                'status' => 'Pending Visit',
-                'priority' => 'High',
-                'is_force_prioritized' => true,
-                'assigned_collector_id' => 12,
-                'assigned_collector_name' => 'Mark Santos',
-                'last_contact_date' => '2026-09-28',
-                'last_action_taken' => 'Field Visit - Borrower away at work',
-                'latest_promise_to_pay' => [
-                    'amount' => 7700.00,
-                    'date' => '2026-10-15',
-                    'status' => 'Pending',
+        return DB::transaction(function () use ($userId) {
+
+            $receipts = ReceiptEncoding::query()
+                ->select('receipt_encodings.*')
+                ->join(
+                    'contact_recordings',
+                    'contact_recordings.id',
+                    '=',
+                    'receipt_encodings.contact_recording_id'
+                )
+                ->where('contact_recordings.recorded_by', $userId)
+                ->whereNull('receipt_encodings.collection_id')
+                ->orderBy('receipt_encodings.id')
+                ->lockForUpdate()
+                ->get();
+
+            if ($receipts->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'receipts' => 'No available receipts to process.',
+                ]);
+            }
+
+            $totalAmount = '0.00';
+
+            foreach ($receipts as $receipt) {
+                $totalAmount = bcadd(
+                    $totalAmount,
+                    $receipt->amount,
+                    2
+                );
+            }
+
+            $collection = Collection::create([
+                'total_amount' => $totalAmount,
+                'total_accounts' => $receipts->count(),
+            ]);
+
+            $affectedRows = ReceiptEncoding::query()
+                ->whereIn('id', $receipts->modelKeys())
+                ->whereNull('collection_id')
+                ->update([
+                    'collection_id' => $collection->id,
+                    'status' => ReceiptStatus::CUTOFF_PROCESSED,
+                ]);
+
+            if ($affectedRows !== $receipts->count()) {
+                throw ValidationException::withMessages([
+                    'receipts' => 'Failed to process all receipts.',
+                ]);
+            }
+
+            return [
+                'success' => true,
+                'data' => [
+                    'data' => $collection,
                 ],
-            ],
-            'recent_history' => [
-                [
-                    'date' => '2026-09-28',
-                    'type' => 'Field Visit',
-                    'result' => 'Spoke with sister, promised borrower will call back tonight',
-                    'collector' => 'Mark Santos',
-                ],
-                [
-                    'date' => '2026-09-18',
-                    'type' => 'Phone Call',
-                    'result' => 'Customer acknowledged overdue amount; cited hospitalization expenses',
-                    'collector' => 'Mark Santos',
-                ],
-                [
-                    'date' => '2026-08-15',
-                    'type' => 'Payment Receipt',
-                    'result' => 'Payment of ₱3,850.00 received via GCash (Ref # 8392109)',
-                    'collector' => 'System',
-                ],
-            ],
-        ];
+            ];
+        });
     }
 
-    /**
-     * Record a collection action / visit report.
-     */
-    public function recordAction(int $id, array $data): array
+    public function cutoffHistory()
     {
-        return [
-            'action_id' => rand(1000, 9999),
-            'collection_id' => $id,
-            'account_number' => sprintf('ACC-2026-%05d', 100 + $id),
-            'action_taken_type' => $data['action_type'] ?? 'Personal Contact / Field Visit',
-            'follow_up_mode' => $data['follow_up_mode'] ?? 'Field Visit',
-            'reason_for_default' => $data['reason_for_default'] ?? 'Financial Strain / Medical Expense',
-            'next_action_plan' => $data['next_action_plan'] ?? 'Follow up on Promise to Pay date',
-            'remarks' => $data['remarks'] ?? 'Borrower visited at residence; discussed payment schedule options.',
-            'geo_location' => [
-                'latitude' => $data['latitude'] ?? 14.6507,
-                'longitude' => $data['longitude'] ?? 121.0494,
-                'captured_at' => now()->toIso8601String(),
-            ],
-            'recorded_by' => 'Demo Field Collector',
-            'recorded_at' => now()->toIso8601String(),
-            'sync_status' => 'Synced',
-        ];
+        $cutoffHistory = $this->collectionRepository->cutoffHistory();
+
+        $formattedCutoffHistory = [];
+        foreach ($cutoffHistory as $cutoff) {
+            $collection_id = $cutoff->id;
+
+            if (!isset($formattedCutoffHistory[$collection_id])) {
+                $hasDeposit = $cutoff->deposit_id !== null;
+
+                $formattedCutoffHistory[$collection_id] = [
+                    'collection_id' => $collection_id,
+                    'amount' => $cutoff->total_amount,
+                    'status' => $hasDeposit ? $cutoff->status : DepositStatus::UNDEPOSITED,
+                    'process_date' => $cutoff->created_at,
+                    'deposit_details' => $hasDeposit ? [
+                        'payment_channel' => $cutoff->payment_channel,
+                        'depository_account' => $cutoff->depository_account,
+                        'transaction_reference_number' => $cutoff->transaction_reference_number,
+                        'deposit_date' => $cutoff->deposit_date,
+                        'total_deposit_amount' => $cutoff->total_deposit_amount,
+                        'deposit_charge' => $cutoff->deposit_charge,
+                        'deposit_amount' => $cutoff->deposit_amount,
+                        'deposit_slip' => $cutoff->deposit_slip,
+                        'status' => $cutoff->deposit_status,
+                        'remarks' => $cutoff->remarks,
+                    ] : null,
+                    'payment_history' => [],
+                ];
+            }
+
+            $formattedCutoffHistory[$collection_id]['payment_history'][] = [
+                'receipt_id' =>  $cutoff->receipt_id,
+                'customer_name' => $cutoff->customer_name,
+                'payment_type' => $cutoff->payment_type,
+                'ar_number' => $cutoff->ar_number,
+                'ar_date' => $cutoff->ar_date,
+                'amount' => $cutoff->amount,
+                'receipt_image_path' => $cutoff->receipt_image_path,
+            ];
+        }
+
+        return array_values($formattedCutoffHistory);
     }
 
-    /**
-     * Record a field collection payment receipt.
-     */
-    public function recordReceipt(int $id, array $data): array
+    public function deposit(string $userId, string $userName, array $data): array
     {
-        $amount = (float)($data['amount_paid'] ?? 3850.00);
-        $orNumber = $data['or_number'] ?? ('BMI-OR-' . rand(100000, 999999));
+        $image = null;
 
-        return [
-            'receipt_id' => rand(5000, 8999),
-            'collection_id' => $id,
-            'account_number' => sprintf('ACC-2026-%05d', 100 + $id),
-            'or_number' => $orNumber,
-            'amount_paid' => $amount,
-            'payment_method' => $data['payment_method'] ?? 'Cash',
-            'payment_date' => $data['payment_date'] ?? now()->toDateString(),
-            'acknowledgement_code' => strtoupper(substr(md5(uniqid()), 0, 10)),
-            'issued_by' => 'Demo Field Collector',
-            'status' => 'Verified',
-            'created_at' => now()->toIso8601String(),
-        ];
+        try {
+            $image = $this->imageStorageService->store($data['deposit_slip']);
+
+            DB::beginTransaction();
+
+            $collection = Collection::query()
+                ->where('id', $data['collection_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (DepositEncoding::where('collection_id', $collection->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'collection_id' => 'This collection already has a deposit.',
+                ]);
+            }
+
+            $receipts = ReceiptEncoding::select([
+                'receipt_encodings.id',
+                'accounts.account_number',
+                'accounts.customer_name',
+                'receipt_encodings.collection_id',
+                'receipt_encodings.payment_type',
+                'receipt_encodings.ar_number',
+                'receipt_encodings.ar_date',
+                'receipt_encodings.amount',
+                'receipt_encodings.reference_number',
+            ])
+                ->join(
+                    'accounts',
+                    'accounts.id',
+                    '=',
+                    'receipt_encodings.account_id'
+                )
+                ->where('collection_id', $collection->id)
+                ->orderBy('id')
+                ->lock('FOR UPDATE OF receipt_encodings')
+                ->get();
+
+            if ($receipts->isEmpty()) {
+                throw new \RuntimeException(
+                    'No receipts found for the specified collection.'
+                );
+            }
+
+            $depositAmount = bcsub($collection->total_amount, $data['deposit_charge'], 2);
+
+            error_log($userId);
+            $imageDetails = $this->imageRepository->create([
+                ...$image,
+                'uploaded_by' => $userId,
+            ]);
+
+            $deposit = DepositEncoding::create([
+                'collection_id' => $collection->id,
+                'payment_channel' => $data['payment_channel'],
+                'depository_account' => $data['depository_account'] ?? null,
+                'transaction_reference_number' => $data['transaction_reference_number'],
+                'deposit_date' => $data['deposit_date'],
+                'total_deposit_amount' => $collection->total_amount,
+                'deposit_charge' => $data['deposit_charge'],
+                'deposit_amount' => $depositAmount,
+                'status' => 'FOR_AUTHORIZATION',
+                'submission_version' => 1,
+                'deposit_slip_id' => $imageDetails->id,
+            ]);
+
+            $referenceNumber = ReferenceNumberHelper::format(
+                $data['deposit_date'],
+                $data['depository_account'] ?? null,
+                $data['transaction_reference_number']
+            );
+
+            foreach ($receipts as $index => $receipt) {
+
+                if (!$receipt->update([
+                    'reference_number' => $referenceNumber . '-' . sprintf('%03d', $index + 1),
+                ])) {
+                    throw new \RuntimeException(
+                        "Failed to update receipt ID: {$receipt->id}"
+                    );
+                }
+            }
+
+            $payload = [
+                'deposit' => $deposit->only([
+                    'id',
+                    'collection_id',
+                    'payment_channel',
+                    'depository_account',
+                    'transaction_reference_number',
+                    'deposit_date',
+                    'total_deposit_amount',
+                    'deposit_charge',
+                    'deposit_amount',
+                    'deposit_slip_id',
+                    'submission_version'
+                ]),
+
+                'receipts' => $receipts->map(function ($receipt) {
+                    return $receipt->only([
+                        'id',
+                        'account_number',
+                        'customer_name',
+                        'collection_id',
+                        'payment_type',
+                        'ar_number',
+                        'ar_date',
+                        'amount',
+                        'reference_number',
+                    ]);
+                })->values()->all(),
+
+                'maker' => [
+                    'employee_id' => $userId,
+                    'employee_name' => $userName,
+                ]
+            ];
+
+            $outbox = $this->integrationOutboxService->enqueue(
+                destinationSystem: IntegrationSystem::LUCAS,
+                eventType: IntegrationEvent::DEPOSIT_CREATED,
+                referenceType: 'DEPOSIT',
+                referenceId: $deposit->id,
+                payload: $payload
+            );
+
+            DB::commit();
+
+            return [
+                'success' => true,
+                'data' => [
+                    'deposit_id' => $deposit->id,
+                    'integration_id' => $outbox->id,
+                    'integration_status' => $outbox->status->value,
+                ],
+            ];
+        } catch (\Throwable $e) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+
+            if ($image !== null) {
+                try {
+                    $this->imageStorageService->delete($image['disk'], $image['path']);
+                } catch (\Throwable $cleanupException) {
+                    report($cleanupException);
+                }
+            }
+
+            report($e);
+
+            return [
+                'success' => false,
+                'message' => $e->getMessage(), //'Failed to save deposit encoding', // $e->getMessage(), //,
+                'code' => 500,
+            ];
+        }
     }
 }

@@ -11,16 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->boolean('is_permanently_locked')
-                ->default(false);
+        Schema::table('deposit_encodings', function (Blueprint $table) {
+            $table->unique('collection_id');
+
+            $table->unsignedInteger('submission_version')->default(1);
         });
     }
 
+    /**
+     * Reverse the migrations.
+     */
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropColumn('is_permanently_locked');
-        });
+        //
     }
 };
