@@ -1,0 +1,691 @@
+<?php
+
+namespace App\Repositories;
+
+use App\Models\Account;
+use App\Models\ContactRecording;
+use App\Models\FecAccount;
+use App\Models\RepossessionRequest;
+use App\Queries\ReceiptEncodingQuery;
+use App\Queries\RestructuringQuery;
+use App\Queries\ForRepossessionQuery;
+use App\Queries\ContactRecordingQuery;
+use App\Queries\RepossessionRequestQuery;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use App\Constants\Period;
+use Closure;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Support\Collection;
+
+class DashboardRepository
+{
+    public function getAccountPerformance(string $userId)
+    {
+        $startDate = Carbon::now()->startOfMonth();
+        $endDate = Carbon::now()->endOfDay();
+
+        $receiptEncodings = ReceiptEncodingQuery::receiptEncoding(
+            $startDate,
+            $endDate
+        );
+
+        $restructurings = RestructuringQuery::restructured(
+            $startDate,
+            $endDate
+        );
+
+        $forRepossessions = ForRepossessionQuery::forRepossessed(
+            $startDate,
+            $endDate
+        );
+
+        return Account::leftJoinSub(
+            $receiptEncodings,
+            'receipt_encodings',
+            'accounts.id',
+            '=',
+            'receipt_encodings.account_id'
+        )
+            ->leftJoinSub(
+                $restructurings,
+                'restructurings',
+                'accounts.id',
+                '=',
+                'restructurings.account_id'
+            )
+            ->leftJoinSub(
+                $forRepossessions,
+                'repossessions',
+                'accounts.id',
+                '=',
+                'repossessions.account_id'
+            )
+            ->selectRaw('
+            COUNT(accounts.id) AS total_accounts,
+            COUNT(receipt_encodings.account_id) AS total_paid_accounts,
+            COUNT(repossessions.account_id) AS total_repossessed_accounts,
+            COUNT(restructurings.account_id) AS total_restructured_accounts,
+
+            SUM(accounts.past_due_balance) AS total_past_due_amount,
+            SUM(receipt_encodings.amount) AS total_receipt_encode_amount,
+            SUM(repossessions.amount) AS total_repossessed_amount,
+            SUM(restructurings.monthly_amortization) AS total_restructured_amount
+            ')
+            ->where('accounts.assigned_cc_id', $userId)
+            ->where('accounts.created_at', '>=', $startDate)
+            ->where('accounts.created_at', '<', $endDate)
+            ->first();
+    }
+    public function getDailyAccounts(string $userId)
+    {
+        $startOfDay = Carbon::now()->startOfDay()->format('Y-m-d H:i:s');
+        $endOfDay = Carbon::now()->endOfDay()->format('Y-m-d H:i:s');
+
+        return [
+            "for_visit" => $this->getVisitPlanAccounts($userId, $startOfDay, $endOfDay),
+            "visited" => $this->visitedAccount($userId, $startOfDay, $endOfDay),
+        ];
+    }
+    public function getMonthlyAccounts(string $userId)
+    {
+        $startOfTheMonth = Carbon::now()->startOfDay()->format('Y-m-d H:i:s');
+        $endOfTheMonth = Carbon::now()->endOfMonth()->format('Y-m-d H:i:s');
+
+        return [
+            "for_visit" => $this->getVisitPlanAccounts($userId, $startOfTheMonth, $endOfTheMonth),
+            "visited" => $this->visitedAccount($userId, $startOfTheMonth, $endOfTheMonth),
+        ];
+    }
+
+    public function getVisitPlanAccounts(int $userId, string $startDate, string $endDate)
+    {
+        // $monthStart = $startDate->copy()->startOfMonth();
+        // $nextActionFrom = $startDate->copy()->startOfDay()
+        //     ->subDays((int) config('visit_plan.next_action_carry_over_days'))
+        //     ->max($monthStart);
+        // return [$startDate, $endDate];
+        $accounts = $this->assignedAccountsQuery($userId)
+            ->where(function ($query) use ($startDate, $endDate) {
+                $query->where(function ($unvisited) use ($startDate, $endDate) {
+                    $unvisited->whereNull('latest_recordings.id')
+                        ->where('accounts.due_date', '>=', $startDate)
+                        ->where('accounts.due_date', '<=', $endDate);
+                })->orWhere(function ($scheduled) use ($startDate, $endDate) {
+                    $scheduled->where('latest_recordings.next_action_date', '>=', $startDate)
+                        ->where('latest_recordings.next_action_date', '<=', $endDate);
+                });
+            })
+            ->get();
+
+        return $this->withContactHistory($accounts);
+    }
+    private function assignedAccountsQuery(int $userId, ?Closure $accountScope = null): EloquentBuilder
+    {
+        $scopedAccountIds = Account::query()
+            ->select('accounts.id')
+            ->where('accounts.assigned_cc_id', $userId);
+        //add query to exclude finish plan
+
+        if ($accountScope) {
+            $accountScope($scopedAccountIds);
+        }
+
+        $latestContactRecordings = ContactRecording::query()
+            ->select([
+                'id',
+                'account_id',
+                'current_category',
+                'follow_up_mode',
+                'reason_for_default',
+                'action_taken',
+                'next_action_plan',
+                'next_action_date',
+                'remarks',
+                'geotagging',
+                'recorded_by',
+                'contact_date',
+                'is_contacted'
+            ])
+            ->selectRaw('ROW_NUMBER() OVER (
+                PARTITION BY account_id
+                ORDER BY contact_date DESC, id DESC
+            ) AS recording_rank')
+            ->whereIn('account_id', $scopedAccountIds);
+
+        $accounts = Account::select([
+            'accounts.id',
+            'accounts.account_number',
+            // 'accounts.customer_id',
+            // 'accounts.cust_code',
+            'accounts.customer_name',
+            'accounts.monthly_amortization',
+            'accounts.last_payment_date',
+            'accounts.due_date',
+            'accounts.payment_status',
+            'accounts.payment_history',
+            'accounts.past_due_balance',
+            'accounts.dpd_bucket',
+            'accounts.soa_balance',
+            'accounts.total_due_balance',
+            'accounts.past_due_balance',
+            'accounts.outstanding_balance',
+            'accounts.asset',
+            'accounts.pre_qualified_for_restructuring',
+            'accounts.psgc_code',
+            'accounts.is_force_prioritized',
+            'accounts.assigned_cc_id',
+            'accounts.assigned_ch_id',
+            'accounts.assigned_am_ar_id',
+            'accounts.assigned_rm_dh_id',
+            'accounts.is_contacted',
+            'accounts.due_date',
+            'collecting_addresses.unit_lot_block',
+            'collecting_addresses.street_name',
+            'collecting_addresses.subdivision_village',
+            'collecting_addresses.province',
+            'collecting_addresses.postal_code',
+            'collecting_addresses.barangay',
+            'collecting_addresses.city_municipality',
+            'collecting_addresses.region',
+            'customer_details.contact_number',
+            'customer_details.email',
+            'customer_details.social_media_account',
+            'latest_recordings.id as contact_recording_id',
+            'latest_recordings.current_category',
+            'latest_recordings.follow_up_mode',
+            'latest_recordings.reason_for_default',
+            'latest_recordings.action_taken',
+            'latest_recordings.next_action_plan',
+            'latest_recordings.next_action_date',
+            'latest_recordings.remarks',
+            'latest_recordings.geotagging',
+            'latest_recordings.recorded_by',
+            'latest_recordings.contact_date',
+            'latest_recordings.is_contacted as contact_recording_is_contacted',
+
+        ])
+            ->leftJoinSub($latestContactRecordings, 'latest_recordings', function ($join) {
+                $join->on('latest_recordings.account_id', '=', 'accounts.id')
+                    ->where('latest_recordings.recording_rank', '=', 1);
+            })
+            ->join('customer_details', 'accounts.id', '=', 'customer_details.account_id')
+            ->join('collecting_addresses', 'customer_details.id', '=', 'collecting_addresses.customer_details_id')
+            ->where('accounts.assigned_cc_id', $userId)
+            ->orderBy('accounts.id');
+
+        if ($accountScope) {
+            $accountScope($accounts);
+        }
+
+        return $accounts;
+    }
+    private function withContactHistory(Collection $accounts)
+    {
+        $latestRecordingIds = $accounts->pluck('contact_recording_id')->filter();
+
+        $contactHistory = ContactRecording::select([
+            'id',
+            'current_category',
+            'account_id',
+            'follow_up_mode',
+            'reason_for_default',
+            'action_taken',
+            'next_action_plan',
+            'next_action_date',
+            'remarks',
+            'geotagging',
+            'recorded_by',
+            'contact_date',
+            'is_contacted',
+        ])
+            ->whereIn('account_id', $accounts->pluck('id'))
+            ->orderByDesc('contact_date')
+            ->orderByDesc('id')
+            ->get()
+            ->reject(fn($recording) => $latestRecordingIds->contains($recording->id))
+            ->groupBy('account_id');
+
+        return $accounts->each(function ($account) use ($contactHistory) {
+            $account->contact_history = $contactHistory
+                ->get($account->id, collect())
+                ->values();
+        });
+    }
+    public function visitedAccount(int $userId, string $startDate, string $startOfNextDay)
+    {
+        return Account::select([
+            'accounts.id',
+            'accounts.account_number',
+            'accounts.customer_name',
+            'accounts.monthly_amortization',
+            'accounts.past_due_balance',
+            'accounts.dpd_bucket',
+            'accounts.outstanding_balance',
+            'accounts.last_payment_date',
+            'accounts.asset',
+            'accounts.payment_status',
+            'accounts.is_force_prioritized',
+            'accounts.assigned_cc_id',
+            'accounts.assigned_ch_id',
+            'accounts.assigned_am_ar_id',
+            'accounts.assigned_rm_dh_id',
+            'accounts.due_date',
+            'accounts.psgc_code',
+            'accounts.is_contacted',
+            'contact_recordings.id as contact_recording_id',
+            'contact_recordings.account_id',
+            'contact_recordings.follow_up_mode',
+            'contact_recordings.reason_for_default',
+            'contact_recordings.action_taken',
+            'contact_recordings.current_category',
+            'contact_recordings.remarks',
+            'contact_recordings.geotagging',
+            'contact_recordings.recorded_by',
+            'contact_recordings.contact_date',
+        ])
+            ->join('contact_recordings', function ($join) {
+                $join->on('contact_recordings.account_id', '=', 'accounts.id')
+                    ->whereNull('contact_recordings.deleted_at');
+            })
+            ->where('accounts.assigned_cc_id', $userId)
+            ->where('contact_recordings.contact_date', '>=', $startDate)
+            ->where('contact_recordings.contact_date', '<', $startOfNextDay)
+            ->get();
+    }
+
+    //higher up
+    public function getDailyTeamAccounts(int $userId, string $psgc_code, string $period)
+    {
+        $startDate = Carbon::today()->addDay();
+        $contactRecording = ContactRecordingQuery::contactRecorded();
+
+        return Account::leftJoinSub(
+            $contactRecording,
+            'contact_recordings',
+            'accounts.id',
+            '=',
+            'contact_recordings.account_id'
+        )
+            ->join(
+                'cms_users',
+                'accounts.assigned_cc_id',
+                '=',
+                'cms_users.id'
+            )
+            ->leftJoin(
+                'collecting_addresses',
+                'accounts.id',
+                '=',
+                'collecting_addresses.account_id'
+            )
+            ->leftJoin(
+                'customer_details',
+                'accounts.id',
+                '=',
+                'customer_details.account_id'
+            )
+            ->select([
+                'accounts.id as account_id',
+                'cms_users.id as user_id',
+                'cms_users.name AS credit_counselor_name',
+                'contact_recordings.contact_recording_id',
+                'accounts.account_number',
+                'accounts.customer_name',
+                'accounts.monthly_amortization',
+                'accounts.past_due_balance',
+                'accounts.dpd_bucket',
+                'accounts.outstanding_balance',
+                'accounts.last_payment_date',
+                'accounts.asset',
+                'accounts.is_contacted',
+                'accounts.payment_status',
+                'accounts.is_force_prioritized',
+                'contact_recordings.follow_up_mode',
+                'contact_recordings.reason_for_default',
+                'contact_recordings.action_taken',
+                'contact_recordings.next_action_plan',
+                'contact_recordings.remarks',
+                'contact_recordings.geotagging',
+                'contact_recordings.recorded_by',
+                'contact_recordings.contact_date',
+                'accounts.assigned_cc_id',
+                'accounts.assigned_ch_id',
+                'accounts.assigned_am_ar_id',
+                'accounts.assigned_rm_dh_id',
+                'accounts.due_date',
+                'accounts.psgc_code',
+                'collecting_addresses.unit_lot_block',
+                'collecting_addresses.street_name',
+                'collecting_addresses.subdivision_village',
+                'collecting_addresses.province',
+                'collecting_addresses.postal_code',
+                'collecting_addresses.barangay',
+                'collecting_addresses.city_municipality',
+                'collecting_addresses.region',
+                'customer_details.contact_number',
+                'customer_details.email',
+                'customer_details.social_media_account',
+                'accounts.created_at',
+                'contact_recordings.next_action_date'
+            ])
+            ->where('accounts.assigned_ch_id', $userId)
+            ->where('accounts.psgc_code', $psgc_code)
+            ->where('accounts.created_at', '<', $startDate)
+            ->orderBy('accounts.id', 'asc')
+            ->orderBy('accounts.created_at', 'desc')
+            ->get();
+    }
+    public function getMonthlyTeamAccounts(int $userId, string $psgc_code, string $period)
+    {
+        $startDate = Carbon::now()->startOfMonth();
+        $endDate = Carbon::now()->addMonth()->startOfMonth();
+
+        $contactRecording = ContactRecordingQuery::contactRecorded();
+
+        return Account::leftJoinSub(
+            $contactRecording,
+            'contact_recordings',
+            'accounts.id',
+            '=',
+            'contact_recordings.account_id'
+        )
+            ->join(
+                'cms_users',
+                'accounts.assigned_cc_id',
+                '=',
+                'cms_users.id'
+            )
+            ->leftJoin(
+                'collecting_addresses',
+                'accounts.id',
+                '=',
+                'collecting_addresses.account_id'
+            )
+            ->leftJoin(
+                'customer_details',
+                'accounts.id',
+                '=',
+                'customer_details.account_id'
+            )
+            ->select([
+                'accounts.id as account_id',
+                'cms_users.id as user_id',
+                'cms_users.name AS credit_counselor_name',
+                'contact_recordings.contact_recording_id',
+                'accounts.account_number',
+                'accounts.customer_name',
+                'accounts.monthly_amortization',
+                'accounts.past_due_balance',
+                'accounts.dpd_bucket',
+                'accounts.outstanding_balance',
+                'accounts.last_payment_date',
+                'accounts.asset',
+                'accounts.payment_status',
+                'accounts.is_force_prioritized',
+                'contact_recordings.follow_up_mode',
+                'contact_recordings.reason_for_default',
+                'contact_recordings.action_taken',
+                'contact_recordings.next_action_plan',
+                'contact_recordings.remarks',
+                'contact_recordings.geotagging',
+                'contact_recordings.recorded_by',
+                'contact_recordings.contact_date',
+                'accounts.assigned_cc_id',
+                'accounts.assigned_ch_id',
+                'accounts.assigned_am_ar_id',
+                'accounts.assigned_rm_dh_id',
+                'accounts.due_date',
+                'accounts.psgc_code',
+                'accounts.is_contacted',
+                'collecting_addresses.unit_lot_block',
+                'collecting_addresses.street_name',
+                'collecting_addresses.subdivision_village',
+                'collecting_addresses.province',
+                'collecting_addresses.postal_code',
+                'collecting_addresses.barangay',
+                'collecting_addresses.city_municipality',
+                'collecting_addresses.region',
+                'customer_details.contact_number',
+                'customer_details.email',
+                'customer_details.social_media_account',
+                'accounts.created_at',
+                'contact_recordings.next_action_date'
+            ])
+            ->where('accounts.assigned_ch_id', $userId)
+            ->where('accounts.psgc_code', $psgc_code)
+            ->where('accounts.created_at', '>=', $startDate)
+            ->where('accounts.created_at', '<', $endDate)
+            ->orderBy('accounts.id', 'asc')
+            ->orderBy('accounts.created_at', 'desc')
+            ->get();
+    }
+    /**
+     * Visit Plan eligibility for a higher-up's team in one PSGC code: the same rules as
+     * getVisitPlanAccounts (docs/general-business-rules.md, section 7.1), but for every credit
+     * counselor of the requester's team. Each row carries credit_counselor_name and the account's
+     * latest non-deleted recording. Classification is not done here.
+     */
+    public function getTeamVisitPlanAccounts(int $level, int $requesterId, string $psgcCode, CarbonInterface $now, string $period, ?array $counselorIds = null)
+    {
+        return $this->teamEligibleQuery($level, $requesterId, $psgcCode, $now, $period)
+            ->when($counselorIds !== null, fn($query) => $query->whereIn('accounts.assigned_cc_id', $counselorIds))
+            ->get();
+    }
+
+    /**
+     * The ids of the team's credit counselors that have something to show in [$from, $until):
+     * eligible Visit Plan accounts or visited accounts. Sorted ascending; the unit of pagination.
+     *
+     * @return array<int, int>
+     */
+    public function getTeamCounselorIds(int $level, int $requesterId, string $psgcCode, CarbonInterface $now, string $period, CarbonInterface $from, CarbonInterface $until): array
+    {
+        $planned = $this->teamEligibleQuery($level, $requesterId, $psgcCode, $now, $period)
+            ->reorder()
+            ->select('accounts.assigned_cc_id')
+            ->distinct()
+            ->pluck('assigned_cc_id');
+
+        $visited = $this->teamVisitedQuery($level, $requesterId, $psgcCode, $from, $until)
+            ->select('accounts.assigned_cc_id')
+            ->distinct()
+            ->pluck('assigned_cc_id');
+
+        return $planned->merge($visited)->map(fn($id) => (int) $id)->unique()->sort()->values()->all();
+    }
+
+    private function teamEligibleQuery(int $level, int $requesterId, string $psgcCode, CarbonInterface $now, string $period): EloquentBuilder
+    {
+        $monthly = $period === Period::MONTHLY;
+
+        $today = $now->copy()->startOfDay();
+        $monthStart = $now->copy()->startOfMonth();
+
+        $dueFrom = $monthStart->toDateString();
+        $dueUntil = ($monthly ? $now->copy()->endOfMonth() : $today)->toDateString();
+
+        $nextActionFrom = $today->copy()->subDays((int) config('visit_plan.next_action_carry_over_days'))->max($monthStart);
+        $nextActionUntil = $monthly ? $monthStart->copy()->addMonth() : $now;
+        $nextActionUntilOperator = $monthly ? '<' : '<=';
+
+        return $this->teamAccountsQuery($level, $requesterId, $psgcCode)
+            ->where(function ($query) use ($dueFrom, $dueUntil, $nextActionFrom, $nextActionUntil, $nextActionUntilOperator) {
+                $query->where(function ($unvisited) use ($dueFrom, $dueUntil) {
+                    $unvisited->whereNull('latest_recordings.id')
+                        ->where('accounts.due_date', '>=', $dueFrom)
+                        ->where('accounts.due_date', '<=', $dueUntil);
+                })->orWhere(function ($scheduled) use ($nextActionFrom, $nextActionUntil, $nextActionUntilOperator) {
+                    $scheduled->where('latest_recordings.next_action_date', '>=', $nextActionFrom)
+                        ->where('latest_recordings.next_action_date', $nextActionUntilOperator, $nextActionUntil);
+                });
+            });
+    }
+
+    /**
+     * The team's visited accounts in [$from, $until): accounts with a non-deleted contact recording
+     * in that range, one row per recording, like visitedAccount but for the requester's team.
+     */
+    public function getTeamVisitedAccounts(int $level, int $requesterId, string $psgcCode, CarbonInterface $from, CarbonInterface $until, ?array $counselorIds = null)
+    {
+        return $this->teamVisitedQuery($level, $requesterId, $psgcCode, $from, $until)
+            ->select([
+                'accounts.id',
+                'accounts.account_number',
+                'accounts.customer_name',
+                'accounts.monthly_amortization',
+                'accounts.past_due_balance',
+                'accounts.dpd_bucket',
+                'accounts.outstanding_balance',
+                'accounts.last_payment_date',
+                'accounts.asset',
+                'accounts.payment_status',
+                'accounts.is_force_prioritized',
+                'accounts.assigned_cc_id',
+                'accounts.assigned_ch_id',
+                'accounts.assigned_am_ar_id',
+                'accounts.assigned_rm_dh_id',
+                'accounts.due_date',
+                'accounts.psgc_code',
+                'accounts.is_contacted',
+                'cms_users.name as credit_counselor_name',
+                'contact_recordings.id as contact_recording_id',
+                'contact_recordings.account_id',
+                'contact_recordings.follow_up_mode',
+                'contact_recordings.reason_for_default',
+                'contact_recordings.action_taken',
+                'contact_recordings.current_category',
+                'contact_recordings.remarks',
+                'contact_recordings.geotagging',
+                'contact_recordings.recorded_by',
+                'contact_recordings.contact_date',
+            ])
+            ->when($counselorIds !== null, fn($query) => $query->whereIn('accounts.assigned_cc_id', $counselorIds))
+            ->orderBy('accounts.id')
+            ->get();
+    }
+
+    private function teamVisitedQuery(int $level, int $requesterId, string $psgcCode, CarbonInterface $from, CarbonInterface $until): EloquentBuilder
+    {
+        return Account::query()
+            ->join('contact_recordings', function ($join) {
+                $join->on('contact_recordings.account_id', '=', 'accounts.id')
+                    ->whereNull('contact_recordings.deleted_at');
+            })
+            ->leftJoin('cms_users', 'cms_users.id', '=', 'accounts.assigned_cc_id')
+            ->where('accounts.' . $this->teamColumn($level), $requesterId)
+            ->where('accounts.psgc_code', $psgcCode)
+            ->where('contact_recordings.contact_date', '>=', $from)
+            ->where('contact_recordings.contact_date', '<', $until);
+    }
+
+    /**
+     * Accounts of the requester's team in one PSGC code, one row each, left-joined to their latest
+     * non-deleted contact recording (latest_recordings.*), address, contact details and credit
+     * counselor name. The team is defined by the requester's level (a whitelisted column).
+     */
+    private function teamAccountsQuery(int $level, int $requesterId, string $psgcCode): EloquentBuilder
+    {
+        $teamColumn = 'accounts.' . $this->teamColumn($level);
+
+        $scopedAccountIds = Account::query()
+            ->select('accounts.id')
+            ->where($teamColumn, $requesterId)
+            ->where('accounts.psgc_code', $psgcCode);
+
+        $latestContactRecordings = ContactRecording::query()
+            ->select([
+                'contact_recordings.id',
+                'contact_recordings.account_id',
+                'contact_recordings.current_category',
+                'contact_recordings.follow_up_mode',
+                'contact_recordings.reason_for_default',
+                'contact_recordings.action_taken',
+                'contact_recordings.next_action_plan',
+                'contact_recordings.next_action_date',
+                'contact_recordings.remarks',
+                'contact_recordings.geotagging',
+                'contact_recordings.recorded_by',
+                'contact_recordings.contact_date',
+                'contact_recordings.is_contacted',
+            ])
+            ->selectRaw('ROW_NUMBER() OVER (
+                PARTITION BY contact_recordings.account_id
+                ORDER BY contact_recordings.contact_date DESC, contact_recordings.id DESC
+            ) AS recording_rank')
+            ->whereIn('contact_recordings.account_id', $scopedAccountIds);
+
+        return Account::select([
+            'accounts.id',
+            'accounts.account_number',
+            'accounts.customer_name',
+            'accounts.monthly_amortization',
+            'accounts.past_due_balance',
+            'accounts.dpd_bucket',
+            'accounts.outstanding_balance',
+            'accounts.last_payment_date',
+            'accounts.asset',
+            'accounts.payment_status',
+            'accounts.is_force_prioritized',
+            'accounts.assigned_cc_id',
+            'accounts.assigned_ch_id',
+            'accounts.assigned_am_ar_id',
+            'accounts.assigned_rm_dh_id',
+            'accounts.due_date',
+            'accounts.psgc_code',
+            'accounts.is_contacted',
+            'accounts.created_at',
+            'cms_users.name as credit_counselor_name',
+            'collecting_addresses.unit_lot_block',
+            'collecting_addresses.street_name',
+            'collecting_addresses.subdivision_village',
+            'collecting_addresses.province',
+            'collecting_addresses.postal_code',
+            'collecting_addresses.barangay',
+            'collecting_addresses.city_municipality',
+            'collecting_addresses.region',
+            'customer_details.contact_number',
+            'customer_details.email',
+            'customer_details.social_media_account',
+            'latest_recordings.id as contact_recording_id',
+            'latest_recordings.current_category',
+            'latest_recordings.follow_up_mode',
+            'latest_recordings.reason_for_default',
+            'latest_recordings.action_taken',
+            'latest_recordings.next_action_plan',
+            'latest_recordings.next_action_date',
+            'latest_recordings.remarks',
+            'latest_recordings.geotagging',
+            'latest_recordings.recorded_by',
+            'latest_recordings.contact_date',
+            'latest_recordings.is_contacted as contact_recording_is_contacted',
+        ])
+            ->leftJoinSub($latestContactRecordings, 'latest_recordings', function ($join) {
+                $join->on('latest_recordings.account_id', '=', 'accounts.id')
+                    ->where('latest_recordings.recording_rank', '=', 1);
+            })
+            ->leftJoin('cms_users', 'cms_users.id', '=', 'accounts.assigned_cc_id')
+            ->leftJoin('collecting_addresses', function ($join) {
+                $join->on('collecting_addresses.account_id', '=', 'accounts.id')
+                    ->whereNull('collecting_addresses.deleted_at');
+            })
+            ->leftJoin('customer_details', function ($join) {
+                $join->on('customer_details.account_id', '=', 'accounts.id')
+                    ->whereNull('customer_details.deleted_at');
+            })
+            ->where($teamColumn, $requesterId)
+            ->where('accounts.psgc_code', $psgcCode)
+            ->orderBy('accounts.id');
+    }
+
+    /** The accounts column that ties an account to the requester's team: 2 = CH, 3 = AM/AR, 4 = RM/DH. */
+    private function teamColumn(int $level): string
+    {
+        return match ($level) {
+            2 => 'assigned_ch_id',
+            3 => 'assigned_am_ar_id',
+            4 => 'assigned_rm_dh_id',
+            default => throw new \InvalidArgumentException("Level {$level} has no team."),
+        };
+    }
+}
