@@ -45,6 +45,7 @@ WORKDIR /var/www/html
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
 COPY --from=assets /app/public/build ./public/build
+RUN chmod -R a+rX /var/www/html     
 
 RUN composer dump-autoload --optimize --no-dev --no-interaction \
     && mkdir -p storage/app/public storage/framework/cache/data storage/framework/sessions \
