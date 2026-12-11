@@ -1,4 +1,11 @@
 services:
-  app:
-    volumes:
-      - .:/var/www/html:cached
+    app:
+        volumes:
+            - .:/var/www/html:cached
+            - ./storage:/var/www/html/storage
+    queue:
+        volumes:
+            - ./storage:/var/www/html/storage
+    web:
+        volumes:
+            - ./storage:/var/www/html/storage:ro

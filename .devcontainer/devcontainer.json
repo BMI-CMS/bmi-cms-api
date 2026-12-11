@@ -5,11 +5,7 @@
   "workspaceFolder": "/var/www/html",
   "runServices": ["app", "web", "db", "queue"],
   "shutdownAction": "stopCompose",
-  "features": {
-    "ghcr.io/devcontainers/features/git:1": {
-      "version": "os-provided"
-    }
-  },
+ 
   "customizations": {
     "vscode": {
       "extensions": [
@@ -31,5 +27,6 @@
     }
   },
 
-  "postCreateCommand": "composer install"
+  "postCreateCommand": "composer install",
+ "postStartCommand": "(command -v git >/dev/null || apk add --no-cache git openssh-client) && git config --system --replace-all safe.directory '*'"
 }
