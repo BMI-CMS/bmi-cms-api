@@ -186,7 +186,7 @@ class AccountService
 
             return [
                 'success' => false,
-                'message' => 'Failed to save contact recording.', // $e->getMessage(), //,
+                'message' =>  $e->getMessage(), // $e->getMessage(), //,
                 'code' => 500,
             ];
         }
