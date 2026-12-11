@@ -19,7 +19,7 @@ class AuthController extends Controller
     public function login(LoginRequest $request)
     {
         $result = $this->authService->login($request->validated());
-        return $result;
+
         if (! $result['success']) {
             $data = $result['data'] ?? [];
             $headers = isset($data['retry_after']) ? ['Retry-After' => $data['retry_after']] : [];
