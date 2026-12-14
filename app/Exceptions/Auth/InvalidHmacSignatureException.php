@@ -4,6 +4,8 @@ namespace App\Exceptions\Auth;
 
 use Exception;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class InvalidHmacSignatureException extends Exception
 {
@@ -108,10 +110,15 @@ class InvalidHmacSignatureException extends Exception
     }
 
     /**
-     * Report the exception only when invalid HMAC signatures are configured to be reported.
+     * Write the reason and the origin of the refused request to the log as a warning.
      */
-    public function report(): bool
+    public function report(Request $request): void
     {
-        return !config()->boolean('hmac.report_invalid_signature');
+        Log::warning('HMAC request refused.', [
+            'reason' => $this->getMessage(),
+            'ip' => $request->ip(),
+            'method' => $request->method(),
+            'path' => $request->getPathInfo(),
+        ]);
     }
 }

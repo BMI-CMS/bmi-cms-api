@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\LucasIntegrationController;
 use App\Http\Controllers\Api\V1\CollectionController;
+use Illuminate\Support\Facades\Log;
 
 Route::prefix('integrations')->group(function () {
     Route::middleware('hmac.signature:lucas')->group(function () {
