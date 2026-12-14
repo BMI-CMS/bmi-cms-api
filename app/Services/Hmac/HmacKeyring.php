@@ -39,8 +39,6 @@ class HmacKeyring
     private function keys(string $client): array
     {
         $rawKeys = config("hmac.inbound.{$client}.keys");
-        error_log('fuckkkkkkkkkkkk');
-        error_log($rawKeys);
 
         if (!is_string($rawKeys)) {
             return [];

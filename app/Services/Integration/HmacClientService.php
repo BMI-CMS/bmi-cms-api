@@ -19,10 +19,10 @@ class HmacClientService
 
     public function __construct()
     {
-        $this->clientId = config('hmac.outbound.lucas.client_id');
-        $this->keyId = config('hmac.outbound.lucas.key');
-        $this->secret = config('hmac.outbound.lucas.secret');
-        $this->url = config('hmac.outbound.lucas.url');
+        $this->clientId = config('outbound.LUCAS.client_id');
+        $this->keyId = config('outbound.LUCAS.key_id');
+        $this->secret = config('outbound.LUCAS.secret');
+        $this->url = config('outbound.LUCAS.url');
     }
 
 
@@ -63,8 +63,6 @@ class HmacClientService
 
         $path = parse_url($url, PHP_URL_PATH);
 
-        // http: //127.0.0.1:8000/api/v1/integrations/lucas/ch-authorization
-        // http: //127.0.0.1:8000/api/v1/integrations/auth/verify
         if (parse_url($url, PHP_URL_QUERY) !== null) {
             throw new PermanentIntegrationException(
                 'Query parameters are not supported by this outbox client.'
@@ -135,7 +133,7 @@ class HmacClientService
     ): Response {
 
         $url = $this->url . '/api/v1/integrations/auth/verify';
-
+        error_log($url);
         $requestTime = (string) now()->timestamp;
 
         $nonce = (string) Str::uuid();
