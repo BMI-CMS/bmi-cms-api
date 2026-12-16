@@ -18,13 +18,12 @@ class HmacClientService
     private string $url;
 
     public function __construct()
-    {
+    { 
         $this->clientId = config('outbound.LUCAS.client_id');
         $this->keyId = config('outbound.LUCAS.key_id');
         $this->secret = config('outbound.LUCAS.secret');
         $this->url = config('outbound.LUCAS.url');
     }
-
 
     public function send(
         IntegrationSystem $destinationSystem,
@@ -131,7 +130,7 @@ class HmacClientService
     public function login(
         array $data
     ): Response {
-
+       
         $url = $this->url . '/api/v1/integrations/auth/verify';
         error_log($url);
         $requestTime = (string) now()->timestamp;

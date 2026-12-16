@@ -17,7 +17,6 @@ class AuthService
 
     public function login(array $credentials)
     {
-        error_log('tang inaaaa');
         $result =  $this->hmacClientService->login($credentials);
 
         if (!$result->successful()) {
