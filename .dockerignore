@@ -15,14 +15,18 @@ public/hot
 public/storage
 
 storage/logs/*
+storage/app/public/*
+storage/app/private/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
-storage/app/public/*
 bootstrap/cache/*.php
 
-database/database.sqlite
+tests
+phpunit.xml
+.phpunit.result.cache
+
 docker-compose*.yml
 Dockerfile
+database/database.sqlite
 npm-debug.log
-.phpunit.result.cache
