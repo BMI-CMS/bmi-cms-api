@@ -1,4 +1,5 @@
 services:
+    # Laravel (PHP-FPM)
     app:
         build:
             context: .
@@ -9,13 +10,16 @@ services:
             DB_CONNECTION: mysql
             DB_HOST: db
             DB_PORT: 3306
+            REDIS_HOST: redis
             RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
         volumes:
             - storage:/var/www/html/storage
         depends_on:
             db:
                 condition: service_healthy
-
+            redis:
+                condition: service_started
+    # Queue worker
     queue:
         build:
             context: .
@@ -39,6 +43,8 @@ services:
             DB_CONNECTION: mysql
             DB_HOST: db
             DB_PORT: 3306
+            REDIS_HOST: redis
+            RUN_MIGRATIONS: "false"
         volumes:
             - storage:/var/www/html/storage
         depends_on:
@@ -46,18 +52,45 @@ services:
                 condition: service_healthy
             app:
                 condition: service_started
+    # Scheduler
+    scheduler:
+        build:
+            context: .
+            target: app
+        restart: unless-stopped
+        command: ["php", "artisan", "schedule:work"]
+        env_file: .env
+        environment:
+            DB_CONNECTION: mysql
+            DB_HOST: db
+            DB_PORT: 3306
+            REDIS_HOST: redis
+            RUN_MIGRATIONS: "false"
+        volumes:
+            - storage:/var/www/html/storage
+        depends_on:
+            db:
+                condition: service_healthy
+            app:
+                condition: service_started
+    # Nginx
     web:
         build:
             context: .
             target: web
         restart: unless-stopped
         ports:
-            - "${APP_PORT:-8080}:80"
+            - "${APP_PORT:-14000}:80"
         volumes:
             - storage:/var/www/html/storage:ro
         depends_on:
             - app
-
+    # Redis
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        volumes:
+            - redisdata:/data
     # MySQL
     db:
         image: mysql:8.0
@@ -71,8 +104,8 @@ services:
         volumes:
             - dbdata:/var/lib/mysql
         ports:
-            # Only reachable from the machine itself (use for TablePlus/DBeaver/Workbench)
-            - "127.0.0.1:${FORWARD_DB_PORT:-3307}:3306"
+            # Only reachable from the machine itself (use for TablePlus/DBeaver/HeidiSQL)
+            - "127.0.0.1:${FORWARD_DB_PORT:-14002}:3306"
         healthcheck:
             test:
                 [
@@ -83,7 +116,7 @@ services:
             timeout: 5s
             retries: 20
             start_period: 30s
-
 volumes:
     storage:
     dbdata:
+    redisdata:
