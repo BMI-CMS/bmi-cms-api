@@ -1,9 +1,3 @@
-# Laravel 12 + PHP 8.3 (FPM) + Nginx — API only
-# One Dockerfile, two images:
-#   target "app" -> PHP-FPM (runs Laravel, queue worker)
-#   target "web" -> Nginx (serves public/ and forwards PHP to app)
-# ------------------------------------------------------------
-
 FROM composer:2 AS vendor
 WORKDIR /app
 COPY composer.json composer.lock ./
