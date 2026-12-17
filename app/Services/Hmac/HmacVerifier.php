@@ -24,27 +24,27 @@ class HmacVerifier
         $nonce = $this->requiredHeader($request, 'X-Nonce', '/^[A-Za-z0-9-]{16,64}$/D');
         $signature = $this->requiredHeader($request, 'X-Signature', '/^[0-9a-f]{64}$/D');
         $configuredClientId = $this->keyring->clientId($client);
-
+        
         if ($configuredClientId === null || !hash_equals($configuredClientId, $clientId)) {
             throw InvalidHmacSignatureException::unknownClient();
         }
-
+    
         $secret = $this->keyring->secret($client, $keyId);
 
         if ($secret === null) {
             throw InvalidHmacSignatureException::unknownKey();
         }
-
+     
         $tolerance = config()->integer('hmac.request_time_tolerance');
 
         if (abs(now()->getTimestamp() - (int) $requestTime) > $tolerance) {
             throw InvalidHmacSignatureException::requestTimeOutOfRange();
         }
-
+       
         $this->assertSignableBody($request);
-
+       
         $expectedSignature = $this->signer->sign(HmacCanonicalRequest::fromRequest($request), $secret);
-
+        
         if (!hash_equals($expectedSignature, $signature)) {
             throw InvalidHmacSignatureException::signatureMismatch();
         }
