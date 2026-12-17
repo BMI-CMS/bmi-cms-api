@@ -11,7 +11,7 @@ RUN composer install \
     --ignore-platform-reqs
 
 # ---------- 2) PHP-FPM application image ----------
-FROM php:8.3-fpm-alpine AS app
+FROM php:8.4-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions pdo_mysql bcmath gd intl opcache pcntl zip exif redis \
