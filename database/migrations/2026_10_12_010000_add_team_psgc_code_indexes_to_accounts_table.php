@@ -24,8 +24,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        // MySQL drops the single-column foreign key indexes once a composite index covers them, and
-        // refuses to drop the composite one while it is the only index behind the foreign key.
         Schema::table('accounts', function (Blueprint $table) {
             foreach (self::INDEXES as $name => $columns) {
                 if (Schema::hasIndex('accounts', $name)) {

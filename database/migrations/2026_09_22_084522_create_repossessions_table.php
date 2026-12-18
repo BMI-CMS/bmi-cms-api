@@ -39,6 +39,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('for_repossessions');
+        Schema::dropIfExists('repossessions');
     }
 };

@@ -6,11 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Mirrors accounts.is_contacted (boolean, default false, indexed) for a contact recording's
-     * next action: whether the account was visited on that next_action_date. Existing rows
-     * keep their data and start as false (not visited).
-     */
     public function up(): void
     {
         Schema::table('contact_recordings', function (Blueprint $table) {
