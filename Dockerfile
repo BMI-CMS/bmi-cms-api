@@ -12,7 +12,7 @@ RUN composer install \
 FROM php:8.3-fpm-alpine AS app
 
 COPY --from=mlocati/php-extension-installer:latest /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_mysql bcmath gd intl opcache pcntl zip exif \
+RUN install-php-extensions pdo_mysql bcmath gd intl opcache pcntl zip exif redis \
     && apk add --no-cache su-exec
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
