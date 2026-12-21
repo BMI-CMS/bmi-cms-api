@@ -25,18 +25,6 @@ class DashboardController extends Controller
         ]);
     }
 
-    // public function accountDetails(AssignedAccountRequest $request)
-    // {
-    //     $validated = $request->validated();
-
-    //     $summary = $this->dashboardService->getAssignedAccounts(Auth::user()->username, $validated['period']);
-
-    //     return response()->json([
-    //         'message' => 'Dashboard summary retrieved successfully.',
-    //         'data' =>   $summary
-    //     ]);
-    // }
-
     public function assignedAccounts(AssignedAccountRequest $request)
     {
         $validated = $request->validated();

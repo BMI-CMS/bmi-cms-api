@@ -74,7 +74,6 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        /** @var User|null $user */
         $user = $request->user();
 
         if ($user) {
