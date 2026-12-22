@@ -25,21 +25,22 @@ class SettingController extends Controller
                 Rule::in([
                     'property_name',
                     'value',
+                    'created_at'
                 ]),
             ],
             'direction' => ['nullable', 'in:asc,desc'],
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
-        error_log('whatttttttttttttttttttttttttttttttttttt');
+
         try {
             $result = $this->settingService->getSettings($filters);
 
             return response()->json([
                 'success' => true,
                 'message' => $result->isEmpty()
-                    ? 'No pending restructuring accounts found.'
-                    : 'Restructuring accounts retrieved successfully.',
+                    ? 'No pending settings found.'
+                    : 'Settings retrieved successfully.',
 
                 'data' => $result->items(),
                 'pagination' => [
@@ -54,18 +55,18 @@ class SettingController extends Controller
                     'search' => $filters['search'] ?? '',
                 ],
                 'sort' => [
-                    'column' => $filters['sort'] ?? 'restructuring_date',
+                    'column' => $filters['sort'] ?? 'created_at',
                     'direction' => $filters['direction'] ?? 'desc',
                 ],
             ], 200);
         } catch (Throwable $e) {
-            Log::error('Failed to retrieve restructuring accounts.', [
+            Log::error('Failed to retrieve settings.', [
                 'error' => $e->getMessage(),
             ]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to retrieve restructuring accounts.',
+                'message' => 'Failed to retrieve settings',
                 'data' => null,
             ], 500);
         }

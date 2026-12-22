@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\LucasIntegrationController;
 use App\Http\Controllers\Api\V1\SettingController;
+use App\Http\Controllers\Api\V1\StockyardController;
 
 
 Route::prefix('integrations')->group(function () {
@@ -20,6 +21,9 @@ Route::prefix('integrations')->group(function () {
 
         //Setting module
         Route::get('/setting', [SettingController::class, 'index']);
+
+        //Stockyard Module
+        Route::get('/stockyard', [StockyardController::class, 'index']);
 
         Route::patch('/ch-authorization', [LucasIntegrationController::class, 'updateEarlyEndorsedApprovalStatus']);
         Route::patch('/deposit-status', [LucasIntegrationController::class, 'updateDepositStatus']);

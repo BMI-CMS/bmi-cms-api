@@ -21,7 +21,7 @@ class SettingService
         $page = (int) ($filters['page'] ?? 1);
         $perPage = (int) ($filters['per_page'] ?? 10);
 
-        $sortColumn = $sortColumns[$sort] ?? 'settings.created_at';
+        $sortColumn = $sortColumns[$sort] ?? 'created_at';
 
         return Setting::select(['property_name', 'value'])
             ->when($search !== null && $search !== '', function ($query) use ($search) {
@@ -49,7 +49,6 @@ class SettingService
                 ['*'],
                 'page',
                 max($page, 1)
-            )
-            ->get();
+            );
     }
 }
