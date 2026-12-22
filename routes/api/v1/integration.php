@@ -4,7 +4,11 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\LucasIntegrationController;
 use App\Http\Controllers\Api\V1\SettingController;
 use App\Http\Controllers\Api\V1\StockyardController;
-
+use App\Http\Controllers\Api\V1\BfcApprovalController;
+use App\Http\Controllers\Api\V1\BmiApprovalController;
+use App\Http\Controllers\Api\V1\EndorsedApprovalController;
+use App\Http\Controllers\Api\V1\FecApprovalController;
+use App\Http\Controllers\Api\V1\AttestationController;
 
 Route::prefix('integrations')->group(function () {
     Route::prefix('lucas')->group(function () {
@@ -24,6 +28,21 @@ Route::prefix('integrations')->group(function () {
 
         //Stockyard Module
         Route::get('/stockyard', [StockyardController::class, 'index']);
+
+        //BFC approval matrix Module
+        Route::get('/bfc-approval-matrix', [BfcApprovalController::class, 'index']);
+
+        //BMI approval matrix Module
+        Route::get('/bmi-approval-matrix', [BmiApprovalController::class, 'index']);
+
+        //Endorsed approval matrix Module
+        Route::get('/endorsed-approval-matrix', [EndorsedApprovalController::class, 'index']);
+
+        //FEC approval matrix Module
+        Route::get('/fec-approval-matrix', [FecApprovalController::class, 'index']);
+
+        //attestation Module
+        Route::get('/attestation', [AttestationController::class, 'index']);
 
         Route::patch('/ch-authorization', [LucasIntegrationController::class, 'updateEarlyEndorsedApprovalStatus']);
         Route::patch('/deposit-status', [LucasIntegrationController::class, 'updateDepositStatus']);

@@ -17,7 +17,7 @@ return new class extends Migration
             $table->boolean('ch')->default(false);
             $table->boolean('am')->default(false);
             $table->boolean('rm')->default(false);
-            $table->boolean('gm')->default(false);
+            $table->boolean('gh')->default(false);
             $table->boolean('ro')->default(false);
             $table->boolean('arm')->default(false);
             $table->boolean('rcd_head')->default(false);
