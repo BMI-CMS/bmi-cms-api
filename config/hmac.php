@@ -3,19 +3,16 @@
 return [
     'outbound' => [
         'lucas' => [
-            'client_id' => env('LUCAS_SERVER_ID', 'mobile-cms-api'),
-            'key' => env('LUCAS_SERVER_KEY_ID'),
-            'secret' => env('LUCAS_SERVER_SECRET_ID'),
-            'url' => env('LUCAS_SERVER_BASE_URL'),
+            'client_id' => env('HMAC_CLIENT_ID', 'mobile-cms-api'),
+            'keys' => env('LUCAS_KEYS'),
+            'url' => env('LUCAS_BASE_URL'),
         ],
     ],
 
     'inbound' => [
         'lucas' => [
-            'client_id' => env('LUCAS_SERVER_ID', 'mobile-cms-api'),
-            'keys' => env('LUCAS_SERVER_KEY_ID'),
-            'secret' => env('LUCAS_SERVER_SECRET_ID'),
-            'url' => env('LUCAS_SERVER_BASE_URL'),
+            'client_id' => env('LUCAS_CLIENT_ID', 'mobile-cms-api'),
+            'keys' => env('LUCAS_KEYS')
         ],
     ],
 

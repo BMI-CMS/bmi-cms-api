@@ -223,7 +223,6 @@ class CollectionService
 
             $depositAmount = bcsub($collection->total_amount, $data['deposit_charge'], 2);
 
-            error_log($userId);
             $imageDetails = $this->imageRepository->create([
                 ...$image,
                 'uploaded_by' => $userId,

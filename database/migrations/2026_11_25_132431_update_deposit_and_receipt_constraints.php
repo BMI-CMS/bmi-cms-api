@@ -23,6 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        //
+        Schema::table('deposit_encodings', function (Blueprint $table) {
+            $table->dropUnique(['collection_id']);
+
+            $table->dropColumn('submission_version');
+        });
     }
 };

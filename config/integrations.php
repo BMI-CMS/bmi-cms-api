@@ -4,34 +4,39 @@ return [
 
     'events' => [
 
-        'LUCAS' => [
+        'lucas' => [
+            'LOGIN' => [
+                'method' => 'POST',
+                'endpoint' => '/integrations/auth/verify',
+            ],
+
             'DEPOSIT_CREATED' => [
                 'method' => 'POST',
-                'endpoint' => '/api/v1/integrations/lucas/ch-authorization',
+                'endpoint' => '/integrations/lucas/ch-authorization',
             ],
 
             'DEPOSIT_RESUBMITTED' => [
                 'method' => 'PATCH',
-                'endpoint' => '/api/v1/integrations/deposits/{id}',
+                'endpoint' => '/integrations/deposits/{id}',
             ],
 
             'RESTRUCTURING_REQUESTED' => [
                 'method' => 'POST',
-                'endpoint' => '/api/v1/integrations/lucas/request-restructuring',
+                'endpoint' => '/integrations/lucas/request-restructuring',
             ],
 
             'EARLY_ENDORSEMENT_REQUESTED' => [
                 'method' => 'POST',
-                'endpoint' => '/api/v1/integrations/early-endorsed-accounts',
+                'endpoint' => '/integrations/early-endorsed-accounts',
             ],
 
         ],
 
-        'LMS' => [
+        'lms' => [
 
             'CUSTOMER_UPDATED' => [
                 'method' => 'PATCH',
-                'endpoint' => '/api/v1/integrations/customers/{id}',
+                'endpoint' => '/integrations/customers/{id}',
             ],
 
         ],

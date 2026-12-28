@@ -23,7 +23,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('deposit_encodings', function (Blueprint $table) {
-            //
+            $table->string('status', 20)->change();
         });
     }
 };

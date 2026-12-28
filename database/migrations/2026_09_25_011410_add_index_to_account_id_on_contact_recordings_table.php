@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('account_id_on_contact_recordings', function (Blueprint $table) {
-            //
+            $table->dropIndex('idx_contact_recordings_account_id');
         });
     }
 };

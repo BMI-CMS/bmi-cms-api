@@ -22,7 +22,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('receipt_encodings', function (Blueprint $table) {
-            //
+            $table->dropColumn('status');
         });
     }
 };

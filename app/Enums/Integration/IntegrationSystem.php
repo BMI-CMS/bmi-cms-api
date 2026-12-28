@@ -4,6 +4,6 @@ namespace App\Enums\Integration;
 
 enum IntegrationSystem: string
 {
-    case LUCAS = 'LUCAS';
-    case LMS = 'LMS';
+    case LUCAS = 'lucas';
+    case LMS = 'lms';
 }

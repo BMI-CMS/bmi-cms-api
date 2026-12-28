@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Constants\Login;
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
 use App\Services\Integration\HmacClientService;
+use App\Enums\Integration\IntegrationSystem;
 
 class AuthService
 {
@@ -17,14 +17,15 @@ class AuthService
 
     public function login(array $credentials)
     {
-        $result =  $this->hmacClientService->login($credentials);
+        $endpoint = config('integrations.events.lucas.LOGIN');
+
+        $result =  $this->hmacClientService->send(IntegrationSystem::LUCAS, $endpoint['method'], $endpoint['endpoint'], $credentials);
 
         if (!$result->successful()) {
             $errorCode = $result->json('code');
             if ($errorCode === "INVALID_CREDENTIALS") {
                 $user = User::where('username', $credentials['username'])->first();
                 if ($user && $user->phone_imei === $credentials['phone_imei']) {
-
                     $user->failed_login_attempts++;
 
                     if ($user->failed_login_attempts >= Login::ATTEMPTS_BEFORE_LOCK) {
@@ -131,6 +132,7 @@ class AuthService
 
     public function logout(User $user): void
     {
+        /** @var \Laravel\Sanctum\HasApiTokens $user */
         $user->currentAccessToken()?->delete();
     }
 }
